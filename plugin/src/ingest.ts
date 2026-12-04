@@ -1,5 +1,6 @@
 /** Pull new items from work sources into the vault with `claude -p`. */
 
+import { spawn } from 'node:child_process';
 import {
   appendFileSync,
   mkdirSync,
@@ -10,6 +11,7 @@ import {
 import { join } from 'node:path';
 
 import {
+  UsageError,
   allowedTools,
   flagScripts,
   isResultForRun,
@@ -29,9 +31,10 @@ import {
   statePaths,
 } from './plan.ts';
 import { type RunHooks, failureReason, runClaude } from './runner.ts';
-import type { RunResult, Summary, UpkeepRun } from './types.ts';
+import type { BatchMeta, RunResult, Summary, UpkeepRun } from './types.ts';
 import { type UpkeepJob, runUpkeep } from './upkeep.ts';
 import {
+  childEnv,
   commitVault,
   neutralizeNotes,
   pruneLogs,
@@ -104,11 +107,62 @@ function advanceCursors(vault: string, summary: Summary, to: string): void {
   writeJson(file, cursors);
 }
 
+function stageSources(
+  repoDir: string,
+  vault: string,
+  windows: Plan,
+): Promise<Record<string, BatchMeta>> {
+  const input = JSON.stringify({
+    vault,
+    run_id: windows.runId,
+    planned: windows.planned,
+  });
+  return new Promise((resolve, reject) => {
+    const child = spawn('python3', ['fetch.py'], {
+      cwd: repoDir,
+      env: childEnv(),
+    });
+    let out = '';
+    let err = '';
+    child.stdout!.setEncoding('utf8');
+    child.stderr!.setEncoding('utf8');
+    child.stdout!.on('data', (chunk: string) => {
+      out += chunk;
+    });
+    child.stderr!.on('data', (chunk: string) => {
+      err += chunk;
+    });
+    child.stdin!.on('error', () => undefined);
+    child.stdin!.end(input);
+    child.on('error', (error) => reject(new UsageError(error.message)));
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new UsageError(err.trim() || `fetch exited ${code}`));
+        return;
+      }
+      try {
+        const meta: Record<string, BatchMeta> = JSON.parse(out);
+        resolve(meta);
+      } catch {
+        reject(new UsageError(out.trim() || 'fetch returned no meta'));
+      }
+    });
+  });
+}
+
+interface PendingRun {
+  runId: string;
+  startedAt: string;
+  summary: Summary;
+  lintEntries: number;
+  logFile: string;
+}
+
 async function runLocked(
   setup: Setup,
   plan: Plan,
   hooks: RunHooks,
-): Promise<LastRun> {
+): Promise<PendingRun> {
   const { vault } = setup.config;
   const paths = statePaths(vault);
   const { runId, startedAt, planned, prompt } = plan;
@@ -135,13 +189,19 @@ async function runLocked(
   if (upkeep) summary = mergeUpkeep(summary, upkeep);
   if (neutralized.length > 0) summary = flagScripts(summary, neutralized);
   if (!run.cancelled) advanceCursors(vault, summary, startedAt);
+  return { runId, startedAt, summary, lintEntries, logFile: run.logFile };
+}
+
+async function recordRun(vault: string, pending: PendingRun): Promise<LastRun> {
+  const paths = statePaths(vault);
+  const { runId, startedAt, summary, lintEntries, logFile } = pending;
   const final: LastRun = {
     runId,
     startedAt,
     finishedAt: toIso(new Date()),
     ...summary,
     lintEntries,
-    logFile: run.logFile,
+    logFile,
     commit: await commitVault(vault, `Ingest ${runId} (${summary.status})`),
     engine: ENGINE,
   };
@@ -155,10 +215,24 @@ export async function ingest(
   setup: Setup,
   options: RunOptions = {},
 ): Promise<LastRun> {
-  const paths = statePaths(setup.config.vault);
+  const { vault } = setup.config;
+  const paths = statePaths(vault);
   mkdirSync(paths.logs, { recursive: true });
-  const plan = planRun(setup, options);
-  return withLock(paths.lock, () => runLocked(setup, plan, options));
+  const now = new Date();
+  return withLock(paths.lock, async () => {
+    const staging = join(vault, '.state', 'staging');
+    const pending = await (async () => {
+      try {
+        const windows = planRun(setup, options, now);
+        const batches = await stageSources(setup.repoDir, vault, windows);
+        const plan = planRun(setup, options, now, batches);
+        return await runLocked(setup, plan, options);
+      } finally {
+        rmSync(staging, { recursive: true, force: true });
+      }
+    })();
+    return recordRun(vault, pending);
+  });
 }
 
 /** Run only the upkeep pass, as its own locked and committed run. */

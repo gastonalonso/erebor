@@ -7,8 +7,10 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  NOT_REPORTED,
   formatReport,
   neutralizeScripts,
+  renderSources,
   succeededSources,
   summarizeRun,
 } from '../src/core.ts';
@@ -73,6 +75,12 @@ topics = upkeep.queue(Path(args["vault"]))
 print(json.dumps(core.render_prompt(upkeep.PROMPT_TEMPLATE.read_text(), {
     "RUN_ID": args["runId"], "VAULT": args["vault"], "TODAY": args["today"],
     "TOPICS": "\\n".join(upkeep._topic_line(topic) for topic in topics)})))
+`;
+const SCRIPT_BATCH = `
+import json, sys
+import core
+args = json.load(sys.stdin)
+print(json.dumps(core.render_sources(args["planned"], args["catalog"])))
 `;
 const SCRIPT_OUTCOME = `
 import json, sys
@@ -195,6 +203,26 @@ describe('what Claude is given', () => {
     );
   });
 
+  it('renders a staged batch the same way in both engines', () => {
+    const planned = {
+      linear: {
+        since: '2026-11-01T00:00:00Z',
+        options: { teams: ['ENG'] },
+        batch: {
+          path: '.state/staging/r1/linear.json',
+          ok: false,
+          error: 'linear down',
+          items: 0,
+        },
+      },
+    };
+    const catalog = { linear: { instructions: 'Linear rules.' } };
+    assert.equal(
+      renderSources(planned, catalog),
+      python(SCRIPT_BATCH, { planned, catalog }),
+    );
+  });
+
   it('is the same upkeep prompt from both engines', (t) => {
     const vault = tempDir(t);
     writeFiles(vault, FIXTURE_VAULT);
@@ -229,6 +257,96 @@ describe('the outcome of a run', () => {
       assert.deepEqual(judged, python(SCRIPT_OUTCOME, args));
     });
   }
+
+  it('does not advance github when its batch failed', () => {
+    const planned = {
+      ...PLANNED,
+      github: {
+        ...PLANNED.github,
+        batch: {
+          path: '.state/staging/r1/github.json',
+          ok: false,
+          error: 'no token',
+          items: 0,
+        },
+      },
+    };
+    const result = {
+      runId: 'r1',
+      summary: 'Done.',
+      sources: { fellow: SEEN, github: SEEN },
+    };
+    const outcome = { exitCode: 0, failure: null, claude: USAGE };
+    const summary = summarizeRun(planned, result, outcome);
+    const judged = {
+      summary,
+      report: formatReport(summary),
+      advanced: succeededSources(summary),
+    };
+    const args = { planned, result, ...outcome };
+    assert.deepEqual(judged, python(SCRIPT_OUTCOME, args));
+    assert.deepEqual(judged.advanced, ['fellow']);
+  });
+
+  it('keeps a truncated batch off the cursor', () => {
+    const planned = {
+      ...PLANNED,
+      github: {
+        ...PLANNED.github,
+        batch: {
+          path: '.state/staging/r1/github.json',
+          ok: true,
+          error: 'stopped after 100 pulls',
+          items: 100,
+        },
+      },
+    };
+    const result = {
+      runId: 'r1',
+      summary: 'Done.',
+      sources: { fellow: SEEN, github: { ...SEEN } },
+    };
+    const outcome = { exitCode: 0, failure: null, claude: USAGE };
+    const summary = summarizeRun(planned, result, outcome);
+    const judged = {
+      summary,
+      report: formatReport(summary),
+      advanced: succeededSources(summary),
+    };
+    const args = { planned, result, ...outcome };
+    assert.deepEqual(judged, python(SCRIPT_OUTCOME, args));
+    assert.equal(summary.sources.github.ok, true);
+    assert.equal(summary.sources.github.error, 'stopped after 100 pulls');
+    assert.deepEqual(judged.advanced, ['fellow']);
+  });
+
+  it('does not mark an omitted source ok when its batch succeeded', () => {
+    const planned = {
+      fellow: {
+        since: '2026-11-01T00:00:00Z',
+        options: {},
+        batch: {
+          path: '.state/staging/r1/fellow.json',
+          ok: true,
+          error: null,
+          items: 3,
+        },
+      },
+    };
+    const result = { runId: 'r1', summary: 'Done.', sources: {} };
+    const outcome = { exitCode: 0, failure: null, claude: USAGE };
+    const summary = summarizeRun(planned, result, outcome);
+    const judged = {
+      summary,
+      report: formatReport(summary),
+      advanced: succeededSources(summary),
+    };
+    const args = { planned, result, ...outcome };
+    assert.deepEqual(judged, python(SCRIPT_OUTCOME, args));
+    assert.equal(summary.sources.fellow.ok, false);
+    assert.equal(summary.sources.fellow.error, NOT_REPORTED);
+    assert.deepEqual(judged.advanced, []);
+  });
 });
 
 describe('script blocks', () => {

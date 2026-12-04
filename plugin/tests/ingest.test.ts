@@ -164,6 +164,39 @@ describe('an ingest run', () => {
     const { setup } = scaffold(t);
     assert.ok((await ingest(setup)).lintEntries > 0);
   });
+
+  it('saves a prompt that reads staged batches', async (t) => {
+    const { setup, state } = scaffold(t);
+    await ingest(setup);
+    const { runId } = readState<{ runId: string }>(state, 'last-run.json');
+    const prompt = readFileSync(
+      join(state, 'logs', `${runId}.prompt.md`),
+      'utf8',
+    );
+    assert.ok(prompt.includes('### fellow'));
+    assert.ok(prompt.includes('### linear'));
+    assert.ok(prompt.includes('.state/staging/'));
+    assert.ok(!prompt.includes('mcp__claude_ai'));
+    assert.ok(!existsSync(join(state, 'staging')));
+  });
+
+  it('keeps a failed batch off the cursor', async (t) => {
+    const { setup, state } = scaffold(t);
+    const fetchDir = process.env.EREBOR_FETCH_DIR ?? '';
+    writeFileSync(
+      join(fetchDir, 'batches.json'),
+      JSON.stringify({
+        fellow: { ok: true, error: null, items: [] },
+        linear: { ok: false, error: 'linear down', items: [] },
+      }),
+    );
+    fakeClaudeMode(t, 'ok');
+    const last = await ingest(setup);
+    assert.equal(last.status, 'partial');
+    assert.equal(last.sources.linear.ok, false);
+    assert.equal(last.sources.linear.error, 'linear down');
+    assert.deepEqual(Object.keys(readState(state, 'cursor.json')), ['fellow']);
+  });
 });
 
 describe('a cancelled run', () => {
@@ -186,6 +219,11 @@ describe('a cancelled run', () => {
   it('releases the lock', async (t) => {
     const { state } = await cancelledRun(t);
     assert.ok(!existsSync(join(state, 'run.lock')));
+  });
+
+  it('deletes the staged batches', async (t) => {
+    const { state } = await cancelledRun(t);
+    assert.ok(!existsSync(join(state, 'staging')));
   });
 });
 

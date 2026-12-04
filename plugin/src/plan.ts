@@ -16,7 +16,13 @@ import {
   toIso,
 } from './core.ts';
 import { type RunHooks, findClaude } from './runner.ts';
-import type { Catalog, Config, Planned, SourceOptions } from './types.ts';
+import type {
+  BatchMeta,
+  Catalog,
+  Config,
+  Planned,
+  SourceOptions,
+} from './types.ts';
 import { readJson } from './vault-files.ts';
 
 const HOME_PREFIX = /^~(?=$|\/)/;
@@ -90,6 +96,7 @@ export function planRun(
   setup: Setup,
   options: RunOptions = {},
   now = new Date(),
+  batches: Record<string, BatchMeta> = {},
 ): Plan {
   const { repoDir, config } = setup;
   const paths = statePaths(config.vault);
@@ -102,7 +109,13 @@ export function planRun(
   const planned: Planned = {};
   for (const name of names) {
     const since = computeSince(cursors[name], now, window);
-    planned[name] = { since, options: sourceOptions(config, name) };
+    const source: Planned[string] = {
+      since,
+      options: sourceOptions(config, name),
+    };
+    const batch = batches[name];
+    if (batch) source.batch = batch;
+    planned[name] = source;
   }
   const runId = runIdFor(now);
   const exclusions = (config.exclusions ?? []).map((line) => `- ${line}`);

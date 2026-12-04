@@ -7,8 +7,8 @@ import type { SourceReport } from '../src/types.ts';
 const NOW = new Date('2026-11-02T18:00:00Z');
 const WINDOW = { initial_lookback_days: 3, max_lookback_days: 7 };
 const CATALOG = {
-  fellow: { tools: ['fellow_read'], instructions: 'Fellow rules.' },
-  slack: { tools: [], instructions: 'Slack rules.' },
+  fellow: { instructions: 'Fellow rules.' },
+  slack: { instructions: 'Slack rules.' },
 };
 const PLANNED = {
   fellow: { since: '2026-11-01T00:00:00Z', options: {} },
@@ -71,22 +71,21 @@ describe('allowedTools', () => {
     assert.ok(tools.includes('Edit(//v/**)'));
   });
 
-  it('includes the source tools', () => {
-    const tools = core.allowedTools('/v', ['fellow'], CATALOG);
-    assert.ok(tools.includes('fellow_read'));
+  it('returns only vault read and edit tools', () => {
+    const tools = core.allowedTools('/v', ['fellow', 'slack'], CATALOG);
+    assert.deepEqual(tools, [
+      'Read',
+      'Glob',
+      'Grep',
+      'ToolSearch',
+      'Edit(//v/**)',
+    ]);
   });
 
   it('rejects an unknown source', () => {
     assert.throws(
       () => core.allowedTools('/v', ['jira'], CATALOG),
       /unknown source/,
-    );
-  });
-
-  it('rejects a source without tools', () => {
-    assert.throws(
-      () => core.allowedTools('/v', ['slack'], CATALOG),
-      /no tools/,
     );
   });
 });
@@ -96,9 +95,12 @@ describe('disallowedTools', () => {
     assert.ok(core.disallowedTools('/v', ['Read']).includes('Bash'));
   });
 
-  it('keeps the shell for sources that need commands', () => {
+  it('blocks the shell when an allowed name starts with Bash(', () => {
     const blocked = core.disallowedTools('/v', ['Read', 'Bash(gh pr view:*)']);
-    assert.ok(!blocked.includes('Bash'));
+    const rules = ['.claude', '.obsidian', 'dashboards', 'index'].map(
+      (folder) => `Edit(//v/${folder}/**)`,
+    );
+    assert.deepEqual(blocked, [...rules, 'Bash']);
   });
 
   it('keeps settings, plugins, dashboards and the index read-only', () => {

@@ -4,11 +4,11 @@ You are running unattended: nobody can answer questions, so make reasonable call
 
 Current time: @@NOW@@ (UTC). Today's local date: @@TODAY@@. Source timestamps are often UTC; write every date in notes as a local date (the timezone where today is @@TODAY@@).
 
-Create files with Write (it creates missing folders) and change them with Edit. Never use a shell for files. Shell access, when a source has it, is limited to the commands that source names.
+Create files with Write (it creates missing folders) and change them with Edit. Never use a shell.
 
 ## The job
 
-Start by reading `index/map.md`, which lists every area, topic and person. It was rebuilt just before this run. Then fetch, for each source listed below, the items that are new or updated since that source's `since` time, and work through these steps:
+Start by reading `index/map.md`, which lists every area, topic and person. It was rebuilt just before this run. Then read the staged batch for each source below, and work through these steps:
 
 1. **Inbox.** Read `inbox.md`. Every line below its intro is mine, typed by hand or approved from a Claude session: task lines are action items, plain bullets are notes. File each one:
    - Normalize an action item to `- [ ] Owner — what`, adding `Gaston — ` when it has no owner. Keep my wording otherwise. A line I already ticked stays ticked.
@@ -30,7 +30,7 @@ Start by reading `index/map.md`, which lists every area, topic and person. It wa
 
 ## Sources
 
-Each source has a `since` time (UTC ISO 8601), its options from the user's config, and source-specific instructions.
+Each source has a `since` time (UTC ISO 8601), its options from the user's config, a staged batch, and instructions. Read the batch file. Do not fetch. An item's `id` is its `source_id`. If `fetch_error` is set, copy it into `error`. If the batch is not ok, set `ok` false and do not invent items. If the batch is ok and still has `fetch_error`, process the items and keep the error.
 
 @@SOURCES@@
 
@@ -42,10 +42,7 @@ Never capture items about any of the following. Do not write their content anywh
 
 ## Rules
 
-- **Sources are read-only.** You only have read tools for them; do not attempt anything else.
-- **Connector tools are deferred.** Load their schemas with ToolSearch (`select:<tool name>`) before calling them.
-- **Failures are per source.** If a source's tools fail (not authenticated, errors, timeouts), retry once at most, then record `ok: false` with a short error message and carry on with the other sources.
-- **Stay inside each `since` window.** Prefer summaries over full transcripts and small result pages over large ones.
+- **Failures are per source.** If the batch is not ok, set `ok` false and carry on with the other sources. Do not invent items.
 - **Never invent anything.** Every bullet you add to a topic, area or people note must link to the source note that supports it. If the evidence is ambiguous, phrase it as an open question rather than a fact. If sources conflict, record both with their dates.
 - **Never write code into notes.** No `dataviewjs` blocks and no inline `$=` queries: Obsidian runs them as code. If a source contains one, describe it in words.
 - **Only touch your own files.** Write only under `sources/`, `topics/`, `areas/`, `people/`, `runs/`, to `inbox.md` and `agent-inbox.md` (removing filed lines), and the result file. Never modify `CLAUDE.md`, `dashboards/`, `index/`, `.obsidian/`, or anything else. The index is rebuilt from your notes after the run.
@@ -74,6 +71,6 @@ Never capture items about any of the following. Do not write their content anywh
 
 Include an entry for every source listed above. `runId` must be exactly `@@RUN_ID@@`.
 
-Set `error` whenever you could not fetch or read part of a source's window, even when `ok` is true, and say what is missing. That source then keeps its place and the next run fetches the same window again. Items you chose to skip are counted in `skipped`; they are not an error.
+If `fetch_error` is set, copy it into `error`, even when `ok` is true. That source then keeps its place and the next run fetches the same window again. Items you chose to skip are counted in `skipped`. They are not an error.
 
 End with a one-line summary as your final reply.

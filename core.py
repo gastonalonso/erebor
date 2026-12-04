@@ -39,27 +39,19 @@ def slugify(title: str) -> str:
 
 
 def allowed_tools(vault: str, source_names, catalog) -> list:
-    """Read-only connector tools for the sources, plus vault-confined edits."""
+    """Vault reads and edits. Sources are staged files, not tools."""
     # `//` marks an absolute path in Claude Code permission rules.
-    tools = BUILTIN_TOOLS + [f"Edit(/{vault}/**)"]
     for name in source_names:
         if name not in catalog:
             raise ValueError(f"unknown source '{name}' (see sources.json)")
-        if not catalog[name]["tools"]:
-            raise ValueError(
-                f"source '{name}' has no tools configured in sources.json"
-            )
-        tools += catalog[name]["tools"]
-    return tools
+    return [*BUILTIN_TOOLS, f"Edit(/{vault}/**)"]
 
 
 def disallowed_tools(vault: str, allowed) -> list:
     """Keep settings, plugins, dashboards and the index read-only."""
     # Project settings in .claude/ would widen the next run's permissions.
     blocked = [f"Edit(/{vault}/{folder}/**)" for folder in READ_ONLY_DIRS]
-    # Claude Code runs read-only commands such as `cat` without an allow rule.
-    needs_shell = any(tool.startswith("Bash(") for tool in allowed)
-    return blocked if needs_shell else blocked + ["Bash"]
+    return blocked + ["Bash"]
 
 
 def neutralize_scripts(text: str) -> str:
@@ -81,12 +73,20 @@ def seed_topic_note(title: str, today: datetime) -> str:
 def render_sources(planned, catalog) -> str:
     sections = []
     for name, plan in planned.items():
-        sections.append(
-            f"### {name}\n\n"
-            f"- since: `{plan['since']}`\n"
-            f"- options: `{json.dumps(plan['options'])}`\n\n"
-            f"{catalog[name]['instructions']}\n"
-        )
+        lines = [
+            f"### {name}",
+            "",
+            f"- since: `{plan['since']}`",
+            f"- options: `{json.dumps(plan['options'])}`",
+        ]
+        batch = plan.get("batch")
+        if batch:
+            lines.append(f"- batch: `{batch['path']}`")
+            lines.append(f"- items: {batch['items']}")
+            if batch.get("error"):
+                lines.append(f"- fetch_error: `{batch['error']}`")
+        lines += ["", catalog[name]["instructions"]]
+        sections.append("\n".join(lines) + "\n")
     return "\n".join(sections)
 
 
@@ -112,13 +112,15 @@ def summarize_run(planned, result, outcome) -> dict:
     stream-json result event).
     """
     reported = (result or {}).get("sources", {})
-    sources = {
-        name: {
-            **reported.get(name, {"ok": False, "error": NOT_REPORTED}),
-            "since": plan["since"],
-        }
-        for name, plan in planned.items()
-    }
+    sources = {}
+    for name, plan in planned.items():
+        report = {**reported.get(name, {"ok": False, "error": NOT_REPORTED})}
+        batch = plan.get("batch") or {}
+        if batch.get("error"):
+            report["error"] = batch["error"]
+        if batch.get("ok") is False:
+            report["ok"] = False
+        sources[name] = {**report, "since": plan["since"]}
     ok_count = sum(1 for source in sources.values() if source.get("ok") is True)
     failure = outcome.get("failure")
     if failure or ok_count == 0:

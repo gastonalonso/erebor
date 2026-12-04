@@ -69,6 +69,19 @@ export function scaffold(
   sources: Record<string, object> = DEFAULT_SOURCES,
 ): Scaffold {
   const folder = tempDir(t);
+  const fetchDir = join(folder, 'fetch');
+  writeFiles(fetchDir, {
+    'batches.json': JSON.stringify({
+      fellow: { ok: true, error: null, items: [] },
+      linear: { ok: true, error: null, items: [] },
+    }),
+  });
+  const previousFetch = process.env.EREBOR_FETCH_DIR;
+  process.env.EREBOR_FETCH_DIR = fetchDir;
+  t.after(() => {
+    if (previousFetch === undefined) delete process.env.EREBOR_FETCH_DIR;
+    else process.env.EREBOR_FETCH_DIR = previousFetch;
+  });
   const vault = join(folder, 'vault');
   const configFile = join(folder, 'config.json');
   const config = {

@@ -9,8 +9,18 @@ find all of it.
 
 ## Setup
 
-Requires Python 3.10+, `git`, and Claude Code with the claude.ai connectors you
-want to use already signed in (`/mcp`).
+Requires Python 3.10+, `git`, and Claude Code. The script fetches every
+enabled source into `.state/staging`, then deletes it. Claude only reads
+those files and writes notes. It does not get connector tools, so `model`
+in the config can be a cheaper model.
+
+Credentials:
+
+- fellow: `FELLOW_API_KEY`, `FELLOW_WORKSPACE`
+- linear: `LINEAR_API_KEY`
+- slack: `SLACK_USER_TOKEN`
+- gmail and calendar: `GOOGLE_TOKEN`
+- github: `gh` already authenticated
 
 ```sh
 ./run.sh                 # first time: creates config.json from the example
@@ -41,18 +51,21 @@ Exit codes: `0` ok, `2` partial (a source failed or was only partly fetched),
 1. For each enabled source, the fetch window starts at that source's cursor
    minus one hour, capped at `max_lookback_days`. A first run uses
    `initial_lookback_days`.
-1. `prompt.md` is rendered with those windows, the source instructions from
-   `sources.json`, and your exclusions.
+1. The script fetches every enabled source into `.state/staging/<run-id>/`,
+   one file per source. It deletes that directory after Claude exits and
+   before it commits the vault.
+1. `prompt.md` is rendered with those windows, the batch paths, the source
+   instructions from `sources.json`, and your exclusions.
 1. The index is rebuilt, so Claude starts from the notes as they are now.
 1. Claude runs headless in the vault with `--permission-mode dontAsk`. It gets
-   only the read tools listed for the enabled sources, plus `Edit` scoped to
-   the vault, except `.claude/`, `.obsidian/`, `dashboards/` and `index/`.
-   Anything else is denied.
-1. Claude files both inboxes, captures every substantive item that involves
-   you, and updates topics, areas and people.
+   `Read`, `Glob`, `Grep`, `ToolSearch` and `Edit` scoped to the vault, except
+   `.claude/`, `.obsidian/`, `dashboards/` and `index/`. It does not get
+   connector tools or a shell. Anything else is denied.
+1. Claude reads the staged files, files both inboxes, captures every
+   substantive item that involves you, and updates topics, areas and people.
 1. If any topic holds decisions that aren't in the areas yet, a second,
-   shorter Claude pass runs from `upkeep.md` with no source tools. It promotes
-   up to five topics, archived ones first, and tidies part of what
+   shorter Claude pass runs from `upkeep.md`. It does not read source batches.
+   It promotes up to five topics, archived ones first, and tidies part of what
    `index/lint.md` lists. Its cost is added to the run's.
 1. After Claude exits, any DataviewJS block or inline `$=` query it wrote into
    a note is disabled, and the run is marked partial, because Obsidian would
@@ -61,7 +74,7 @@ Exit codes: `0` ok, `2` partial (a source failed or was only partly fetched),
    runner merges it into `.state/last-run.json`, advances the cursor only for
    sources that succeeded, appends to `.state/history.jsonl`, and commits the
    vault. A source that reports an `error` keeps its cursor even when it is
-   marked ok: the run is partial and the next one fetches that window again.
+   marked ok. The run is partial and the next one fetches that window again.
 
 The vault's `.claude/CLAUDE.md`, hidden from Obsidian, defines the note
 formats. It also guides interactive sessions: run `claude` in the vault and
@@ -212,9 +225,8 @@ last run or `./run.sh --index`.
 
 ## Adding a source
 
-Add an entry to `sources.json` with its read-only tool names and instructions,
-then enable it in `config.json`. Slack is listed but has no tools yet: connect
-it with `/mcp`, list its tools, and add only the read and search ones.
+Add an instructions entry in `sources.json` and a fetcher under that name in
+`fetch.py`. Then enable the source in `config.json`.
 
 ## Development
 
