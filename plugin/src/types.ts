@@ -19,8 +19,19 @@ export interface Window {
   overrideDays?: number;
 }
 
-export type Catalog = Record<string, { tools: string[]; instructions: string }>;
-export type Planned = Record<string, { since: string; options: SourceOptions }>;
+export type Catalog = Record<string, { instructions: string; label?: string }>;
+
+export interface BatchMeta {
+  path: string;
+  ok: boolean;
+  error: string | null;
+  items: number;
+}
+
+export type Planned = Record<
+  string,
+  { since: string; options: SourceOptions; batch?: BatchMeta }
+>;
 
 export interface SourceReport {
   ok?: boolean;

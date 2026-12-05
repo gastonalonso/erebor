@@ -35,7 +35,18 @@ class ConfiguredTestCase(unittest.TestCase):
         }
         config_file = self.tmp / "config.json"
         config_file.write_text(json.dumps(config))
-        env = {**GIT_IDENTITY, "EREBOR_CONFIG": str(config_file)}
+        self.fetch_dir = self.tmp / "fetch"
+        self.fetch_dir.mkdir()
+        batches = {
+            "fellow": {"ok": True, "error": None, "items": []},
+            "linear": {"ok": True, "error": None, "items": []},
+        }
+        (self.fetch_dir / "batches.json").write_text(json.dumps(batches))
+        env = {
+            **GIT_IDENTITY,
+            "EREBOR_CONFIG": str(config_file),
+            "EREBOR_FETCH_DIR": str(self.fetch_dir),
+        }
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -103,6 +114,41 @@ class IngestRunTest(ConfiguredTestCase):
     def test_dry_run_leaves_no_state(self):
         self.run_ingest("--dry-run")
         self.assertFalse((self.state / "last-run.json").exists())
+        self.assertFalse((self.state / "staging").exists())
+
+    def test_saved_prompt_reads_staged_batches(self):
+        self.run_ingest()
+        prompt = self.saved_prompt()
+        self.assertIn("### fellow", prompt)
+        self.assertIn("### linear", prompt)
+        self.assertIn(".state/staging/", prompt)
+        self.assertNotIn("mcp__claude_ai", prompt)
+        self.assertFalse((self.state / "staging").exists())
+
+    def test_failed_batch_stays_off_the_cursor(self):
+        batches = {
+            "fellow": {"ok": True, "error": None, "items": []},
+            "linear": {"ok": False, "error": "linear down", "items": []},
+        }
+        (self.fetch_dir / "batches.json").write_text(json.dumps(batches))
+        exit_code = self.run_ingest(mode="ok")
+        last = self.read_state("last-run.json")
+        self.assertEqual(exit_code, ingest.EXIT_PARTIAL)
+        self.assertEqual(last["status"], "partial")
+        self.assertFalse(last["sources"]["linear"]["ok"])
+        self.assertEqual(last["sources"]["linear"]["error"], "linear down")
+        self.assertEqual(list(self.read_state("cursor.json")), ["fellow"])
+
+    def saved_prompt(self):
+        logs = self.state / "logs"
+        prompts = [
+            path.read_text()
+            for path in logs.glob("*.md")
+            if path.name.endswith(".prompt.md")
+            and not path.name.endswith(".upkeep.prompt.md")
+        ]
+        self.assertEqual(len(prompts), 1)
+        return prompts[0]
 
     def test_script_blocks_written_by_claude_are_neutralized(self):
         self.run_ingest(mode="script")

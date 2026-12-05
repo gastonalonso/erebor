@@ -86,26 +86,19 @@ export function computeSince(
   return toIso(new Date(Math.max(rewound, floor)));
 }
 
-/** Read-only connector tools for the sources, plus vault-confined edits. */
+/** Vault reads and edits. Sources are staged files, not tools. */
 export function allowedTools(
   vault: string,
   sourceNames: string[],
   catalog: Catalog,
 ): string[] {
   // `//` marks an absolute path in Claude Code permission rules.
-  const tools = [...BUILTIN_TOOLS, `Edit(/${vault}/**)`];
   for (const name of sourceNames) {
     if (!(name in catalog)) {
       throw new UsageError(`unknown source '${name}' (see sources.json)`);
     }
-    if (catalog[name].tools.length === 0) {
-      throw new UsageError(
-        `source '${name}' has no tools configured in sources.json`,
-      );
-    }
-    tools.push(...catalog[name].tools);
   }
-  return tools;
+  return [...BUILTIN_TOOLS, `Edit(/${vault}/**)`];
 }
 
 /** Keep settings, plugins, dashboards and the index read-only. */
@@ -114,9 +107,7 @@ export function disallowedTools(vault: string, allowed: string[]): string[] {
   const blocked = READ_ONLY_DIRS.map(
     (folder) => `Edit(/${vault}/${folder}/**)`,
   );
-  // Claude Code runs read-only commands such as `cat` without an allow rule.
-  const needsShell = allowed.some((tool) => tool.startsWith('Bash('));
-  return needsShell ? blocked : [...blocked, 'Bash'];
+  return [...blocked, 'Bash'];
 }
 
 /** Disable DataviewJS blocks and inline queries, which run as code. */
@@ -125,12 +116,22 @@ export function neutralizeScripts(text: string): string {
 }
 
 export function renderSources(planned: Planned, catalog: Catalog): string {
-  const sections = Object.entries(planned).map(
-    ([name, plan]) =>
-      `### ${name}\n\n- since: \`${plan.since}\`\n` +
-      `- options: \`${jsonDumps(plan.options)}\`\n\n` +
-      `${catalog[name].instructions}\n`,
-  );
+  const sections = Object.entries(planned).map(([name, plan]) => {
+    const lines = [
+      `### ${name}`,
+      '',
+      `- since: \`${plan.since}\``,
+      `- options: \`${jsonDumps(plan.options)}\``,
+    ];
+    const batch = plan.batch;
+    if (batch) {
+      lines.push(`- batch: \`${batch.path}\``);
+      lines.push(`- items: ${batch.items}`);
+      if (batch.error) lines.push(`- fetch_error: \`${batch.error}\``);
+    }
+    lines.push('', catalog[name].instructions);
+    return `${lines.join('\n')}\n`;
+  });
   return sections.join('\n');
 }
 
@@ -188,7 +189,12 @@ export function summarizeRun(
   const reported = result?.sources ?? {};
   const sources: Record<string, SourceReport> = {};
   for (const [name, plan] of Object.entries(planned)) {
-    const report = reported[name] ?? { ok: false, error: NOT_REPORTED };
+    const report: SourceReport = {
+      ...(reported[name] ?? { ok: false, error: NOT_REPORTED }),
+    };
+    const batch = plan.batch;
+    if (batch?.error) report.error = batch.error;
+    if (batch?.ok === false) report.ok = false;
     sources[name] = { ...report, since: plan.since };
   }
   return {

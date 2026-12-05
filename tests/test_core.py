@@ -6,8 +6,8 @@ import core
 NOW = datetime(2026, 11, 2, 18, 0, tzinfo=timezone.utc)
 WINDOW = {"initial_days": 3, "max_days": 7, "override_days": None}
 CATALOG = {
-    "fellow": {"tools": ["fellow_read"], "instructions": "Fellow rules."},
-    "slack": {"tools": [], "instructions": "Slack rules."},
+    "fellow": {"instructions": "Fellow rules."},
+    "slack": {"instructions": "Slack rules."},
 }
 PLANNED = {
     "fellow": {"since": "2026-11-01T00:00:00Z", "options": {}},
@@ -44,26 +44,26 @@ class AllowedToolsTest(unittest.TestCase):
         tools = core.allowed_tools("/v", ["fellow"], CATALOG)
         self.assertIn("Edit(//v/**)", tools)
 
-    def test_includes_the_source_tools(self):
-        tools = core.allowed_tools("/v", ["fellow"], CATALOG)
-        self.assertIn("fellow_read", tools)
+    def test_returns_only_vault_read_and_edit_tools(self):
+        tools = core.allowed_tools("/v", ["fellow", "slack"], CATALOG)
+        self.assertEqual(
+            tools, ["Read", "Glob", "Grep", "ToolSearch", "Edit(//v/**)"]
+        )
 
     def test_unknown_source_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown source"):
             core.allowed_tools("/v", ["jira"], CATALOG)
-
-    def test_source_without_tools_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "no tools"):
-            core.allowed_tools("/v", ["slack"], CATALOG)
 
 
 class DisallowedToolsTest(unittest.TestCase):
     def test_shell_is_blocked_without_shell_sources(self):
         self.assertIn("Bash", core.disallowed_tools("/v", ["Read"]))
 
-    def test_shell_stays_for_sources_that_need_commands(self):
+    def test_shell_stays_blocked_when_an_allowed_name_starts_with_bash(self):
         tools = ["Read", "Bash(gh pr view:*)"]
-        self.assertNotIn("Bash", core.disallowed_tools("/v", tools))
+        blocked = core.disallowed_tools("/v", tools)
+        rules = [f"Edit(//v/{folder}/**)" for folder in core.READ_ONLY_DIRS]
+        self.assertEqual(blocked, rules + ["Bash"])
 
     def test_settings_plugins_and_dashboards_are_read_only(self):
         blocked = core.disallowed_tools("/v", ["Read"])

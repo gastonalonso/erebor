@@ -12,6 +12,7 @@ from pathlib import Path
 
 import cli
 import core
+import fetch
 import runner
 import skill
 import upkeep
@@ -148,77 +149,85 @@ def ingest(args, config) -> int:
 
     started_at = core.to_iso(datetime.now(timezone.utc))
     run_id = datetime.now().strftime(core.RUN_ID_FORMAT)
-    prompt = build_prompt(
-        planned,
-        catalog,
-        {
-            "RUN_ID": run_id,
-            "VAULT": str(vault),
-            "NOW": started_at,
-            "RESULT_FILE": str(result_file),
-        },
-        config.get("exclusions", []),
-    )
+    run_values = {
+        "RUN_ID": run_id,
+        "VAULT": str(vault),
+        "NOW": started_at,
+        "RESULT_FILE": str(result_file),
+    }
+    exclusions = config.get("exclusions", [])
     if args.dry_run:
+        prompt = build_prompt(planned, catalog, run_values, exclusions)
         print(prompt, "\n--- allowed tools ---", *tools, sep="\n")
         return EXIT_OK
 
     command = claude_command(config, str(vault), tools)
 
     with vault_files.RunLock(state / "run.lock"):
-        (log_dir / f"{run_id}.prompt.md").write_text(prompt)
-        result_file.unlink(missing_ok=True)
-        write_json(
-            last_run_file,
-            {
-                "runId": run_id,
-                "status": "running",
-                "startedAt": started_at,
-                "sources": {
-                    n: {"since": p["since"]} for n, p in planned.items()
+        try:
+            for name, meta in fetch.stage(planned, vault, run_id).items():
+                planned[name]["batch"] = meta
+            prompt = build_prompt(planned, catalog, run_values, exclusions)
+            (log_dir / f"{run_id}.prompt.md").write_text(prompt)
+            result_file.unlink(missing_ok=True)
+            write_json(
+                last_run_file,
+                {
+                    "runId": run_id,
+                    "status": "running",
+                    "startedAt": started_at,
+                    "sources": {
+                        n: {"since": p["since"]} for n, p in planned.items()
+                    },
                 },
-            },
-        )
-        print(f"Run {run_id} → {vault}")
-        print(
-            "Sources: "
-            + ", ".join(f"{n} since {p['since']}" for n, p in planned.items())
-        )
+            )
+            print(f"Run {run_id} → {vault}")
+            print(
+                "Sources: "
+                + ", ".join(
+                    f"{n} since {p['since']}" for n, p in planned.items()
+                )
+            )
 
-        # Interactive sessions and the dashboard change notes between runs.
-        vault_index.rebuild(vault)
-        run = runner.run_claude(command, prompt, vault, log_dir, run_id)
-        result = read_json(result_file)
-        if not core.is_result_for_run(result, run_id):
-            result = None
-        upkeep_run = None
-        if result is not None and not run["cancelled"]:
-            upkeep_run = upkeep.run(
-                upkeep_command(config, vault),
-                vault,
-                log_dir=log_dir,
-                run_id=run_id,
+            # Interactive sessions and the dashboard change notes between runs.
+            vault_index.rebuild(vault)
+            run = runner.run_claude(command, prompt, vault, log_dir, run_id)
+            result = read_json(result_file)
+            if not core.is_result_for_run(result, run_id):
+                result = None
+            upkeep_run = None
+            if result is not None and not run["cancelled"]:
+                upkeep_run = upkeep.run(
+                    upkeep_command(config, vault),
+                    vault,
+                    log_dir=log_dir,
+                    run_id=run_id,
+                )
+            neutralized = vault_files.neutralize_scripts(vault)
+            lint_entries = vault_index.rebuild(vault)
+            summary = core.summarize_run(
+                planned,
+                result,
+                {
+                    "exit_code": run["exit_code"],
+                    "failure": runner.failure_reason(run, result),
+                    "claude": run["claude"],
+                },
             )
-        neutralized = vault_files.neutralize_scripts(vault)
-        lint_entries = vault_index.rebuild(vault)
-        summary = core.summarize_run(
-            planned,
-            result,
-            {
-                "exit_code": run["exit_code"],
-                "failure": runner.failure_reason(run, result),
-                "claude": run["claude"],
-            },
-        )
-        if upkeep_run:
-            summary = core.merge_upkeep(summary, upkeep_run)
-        if neutralized:
-            summary = core.flag_scripts(summary, neutralized)
-        if not run["cancelled"]:
-            cursors.update(
-                {name: started_at for name in core.succeeded_sources(summary)}
-            )
-            write_json(cursor_file, cursors)
+            if upkeep_run:
+                summary = core.merge_upkeep(summary, upkeep_run)
+            if neutralized:
+                summary = core.flag_scripts(summary, neutralized)
+            if not run["cancelled"]:
+                cursors.update(
+                    {
+                        name: started_at
+                        for name in core.succeeded_sources(summary)
+                    }
+                )
+                write_json(cursor_file, cursors)
+        finally:
+            shutil.rmtree(state / "staging", ignore_errors=True)
         final = {
             "runId": run_id,
             "startedAt": started_at,
