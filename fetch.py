@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Stage one SourceBatch file for every configured source."""
 
 from __future__ import annotations
 
@@ -18,6 +17,19 @@ import core
 
 TEXT_LIMIT = 8000
 PAGE_CAP = 10
+_MARK = "\n[truncated]"
+_TRANSPORT = (
+    OSError,
+    TimeoutError,
+    subprocess.TimeoutExpired,
+    RuntimeError,
+    UnicodeError,
+    ValueError,
+)
+
+
+class SourceError(Exception):
+    pass
 
 
 def stage(planned, vault, run_id, *, now=None, env=None, http=None, run=None):
@@ -35,8 +47,8 @@ def stage(planned, vault, run_id, *, now=None, env=None, http=None, run=None):
     live = http is not None or run is not None
     fixture_dir = None if live else env.get("EREBOR_FETCH_DIR")
     fixtures = _read_fixtures(fixture_dir) if fixture_dir else None
-    http_fn = http or _default_http
-    run_fn = run or _default_run
+    http_fn = _guard(http or _default_http)
+    run_fn = _guard(run or _default_run)
 
     meta = {}
     for name, plan in planned.items():
@@ -45,7 +57,7 @@ def stage(planned, vault, run_id, *, now=None, env=None, http=None, run=None):
                 ok, error, items = _from_fixture(fixtures, name)
             else:
                 ok, error, items = _live(name, plan, now, env, http_fn, run_fn)
-        except Exception as exc:  # noqa: BLE001
+        except SourceError as exc:
             ok, error, items = False, _error_text(exc), []
         _write_json(
             directory / f"{name}.json", _batch(name, plan, ok, error, items)
@@ -93,6 +105,18 @@ def _error_text(exc: Exception) -> str:
     return text or exc.__class__.__name__
 
 
+def _guard(call):
+    """Turn a failed request into SourceError and let bugs propagate."""
+
+    def wrapped(*args):
+        try:
+            return call(*args)
+        except _TRANSPORT as exc:
+            raise SourceError(_error_text(exc)) from exc
+
+    return wrapped
+
+
 def _write_json(path: Path, data) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(data, indent=2) + "\n")
@@ -118,7 +142,8 @@ def _default_run(argv: list[str]) -> str:
         check=False,
     )
     if completed.returncode != 0:
-        raise RuntimeError(f"exit {completed.returncode}: {completed.stderr}")
+        detail = completed.stderr.strip() or f"exit {completed.returncode}"
+        raise SourceError(detail)
     return completed.stdout
 
 
@@ -135,11 +160,18 @@ def _item(
         "id": "" if item_id is None else str(item_id),
         "title": str(title or ""),
         "updated": str(updated or ""),
-        "text": str(text or "")[:TEXT_LIMIT],
+        "text": _clip(text),
         "url": url if isinstance(url, str) else None,
         "author": author if isinstance(author, str) else None,
         "participants": list(participants or []),
     }
+
+
+def _clip(text) -> str:
+    body = str(text or "")
+    if len(body) <= TEXT_LIMIT:
+        return body
+    return body[: TEXT_LIMIT - len(_MARK)] + _MARK
 
 
 def _missing(env, *names):
@@ -227,7 +259,7 @@ def fetch_linear(plan, now, env, http, run):
         )
         if payload.get("errors"):
             message = payload["errors"][0].get("message") or "linear error"
-            raise RuntimeError(message)
+            raise SourceError(message)
         issues = (payload.get("data") or {}).get("issues") or {}
         for issue in issues.get("nodes") or []:
             items.append(_linear_item(issue))
@@ -298,7 +330,7 @@ def fetch_slack(plan, now, env, http, run):
     _slack_ok(auth)
     user_id = auth.get("user_id")
     if not isinstance(user_id, str) or not user_id:
-        raise RuntimeError("slack auth.test returned no user_id")
+        raise SourceError("slack auth.test returned no user_id")
     since = plan["since"]
     day = (core.from_iso(since) - timedelta(days=1)).strftime("%Y-%m-%d")
     options = plan.get("options") or {}
@@ -323,7 +355,7 @@ def fetch_slack(plan, now, env, http, run):
 
 def _slack_ok(payload):
     if payload.get("ok") is False:
-        raise RuntimeError(payload.get("error") or "slack error")
+        raise SourceError(payload.get("error") or "slack error")
 
 
 def _slack_pages(http, headers, query, since_ts):
@@ -526,7 +558,7 @@ def fetch_github(plan, now, env, http, run):
     for repo in repos:
         try:
             repo_items, repo_full = _github_repo(repo, plan["since"], run)
-        except Exception as exc:  # noqa: BLE001
+        except SourceError as exc:
             errors.append(_error_text(exc))
             continue
         returned = True
@@ -567,16 +599,14 @@ def _github_repo(repo, since, run):
             fields,
         ]
     )
-    pulls = json.loads(raw)
-    if not isinstance(pulls, list):
-        raise TypeError(f"{repo} search returned no list")
+    pulls = _json_list(raw, repo)
     detail_fields = (
         "title,body,author,state,mergedAt,url,headRefName,"
         "reviews,comments,closingIssuesReferences"
     )
     items = []
     for pull in pulls:
-        detail = json.loads(
+        detail = _json_object(
             run(
                 [
                     "gh",
@@ -588,7 +618,8 @@ def _github_repo(repo, since, run):
                     "--json",
                     detail_fields,
                 ]
-            )
+            ),
+            repo,
         )
         items.append(_github_item(repo, pull, detail))
     return items, len(pulls) == 100
@@ -613,7 +644,27 @@ def _github_item(repo, pull, detail):
     )
 
 
-# Keyed by the source name in sources.json.
+def _load_json(raw, repo):
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise SourceError(f"{repo}: {_error_text(exc)}") from exc
+
+
+def _json_list(raw, repo):
+    parsed = _load_json(raw, repo)
+    if not isinstance(parsed, list):
+        raise SourceError(f"{repo} search returned no list")
+    return parsed
+
+
+def _json_object(raw, repo):
+    parsed = _load_json(raw, repo)
+    if not isinstance(parsed, dict):
+        raise SourceError(f"{repo} view returned no object")
+    return parsed
+
+
 FETCHERS = {
     "fellow": fetch_fellow,
     "linear": fetch_linear,

@@ -10,7 +10,7 @@ find all of it.
 ## Setup
 
 Requires Python 3.10+, `git`, and Claude Code. The script fetches every
-enabled source into `.state/staging`, then deletes it. Claude only reads
+enabled source into `.state/staging`, then deletes that directory. Claude only reads
 those files and writes notes. It does not get connector tools, so `model`
 in the config can be a cheaper model.
 

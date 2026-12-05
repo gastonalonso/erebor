@@ -275,6 +275,30 @@ class StageFetchTest(unittest.TestCase):
         )
         self.assertEqual(batches["gmail"]["items"][0]["text"], "hello")
 
+    def test_long_note_text_is_marked_truncated(self):
+        note = dict(FELLOW["notes"]["data"][0])
+        note["content_markdown"] = "x" * 9000
+        payload = {"notes": {"data": [note], "page_info": {"cursor": None}}}
+
+        def http(method, url, headers, body):
+            if "fellow.app" in url:
+                return payload
+            return route(url)
+
+        self.stage(TOKENS, http=http)
+        text = self.batches()["fellow"]["items"][0]["text"]
+        self.assertLessEqual(len(text), 8000)
+        self.assertTrue(text.endswith("\n[truncated]"))
+
+    def test_a_fetcher_bug_is_not_recorded_as_a_source_error(self):
+        def http(method, url, headers, body):
+            if "api.linear.app" in url:
+                raise TypeError("bug")
+            return route(url)
+
+        with self.assertRaises(TypeError):
+            self.stage(TOKENS, http=http)
+
     def test_missing_credentials_do_not_call_http(self):
         seen = []
 
