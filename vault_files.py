@@ -45,6 +45,8 @@ def init_vault(vault: Path, template: Path, seed_topics) -> None:
         dirs_exist_ok=True,
         copy_function=_copy_if_missing,
     )
+    rules = Path(".claude") / "CLAUDE.md"
+    shutil.copy2(template / rules, vault / rules)
     for title in seed_topics:
         note = vault / f"topics/{core.slugify(title)}.md"
         if not note.exists():

@@ -30,7 +30,9 @@ describes.
 ## Finding what applies
 
 1. Read `index/map.md`. It lists every area, topic and person in one line,
-   with a description, other names, and the notes most tied to it. Match by
+   with a description, other names, and the notes most tied to it. Read the
+   Thoughts section too. An open thought is an idea, not a decision. If the
+   work is that idea, tell the user and append a `link` line. Match by
    meaning, not exact words.
 1. Grep `index/` for the terms, ticket IDs and names in play. `knowledge.md`
    has every live fact, decision, constraint and question as one line, tagged
@@ -88,6 +90,10 @@ the user in one line what you added. One line per item:
   people and source notes one task relied on. One line per task.
 - `gap — <question>`: something you needed that the vault couldn't answer,
   with what it did have.
+- `thought — [[topic]] — <the idea>`: an idea this session noticed that the
+  user did not state. Append it without asking, the same as `gap`. It is not
+  an action item. Do not write `thoughts/` yourself. The topic link is
+  optional.
 - `stale — [[note]] says X; <evidence> shows Y`: the code or the user
   contradicted the vault.
 - `link — [[a]] and [[b]]: <how they relate>`: a connection the vault doesn't
@@ -113,17 +119,20 @@ Some things are the user's to say, and get recorded as theirs:
 - an action item, the user's or someone else's
 - an answer to one of the vault's open questions
 - a decision
+- an idea the user states
 
 Ingest picks up new tickets, PRs and meetings on its own, so add these only
 when the session turns up what no source will carry. Append lines to
-`inbox.md`. The next ingest run files each line under a source note, so every
-bullet keeps a source.
+`inbox.md`. The next ingest run files an action item or a note under a source
+note, and an idea as a thought note.
 
 1. Check the topic note first, so you don't repeat what it has or re-answer
    an answered question.
 1. Show the user the exact lines and why each belongs, and wait for a yes.
    Then append them in one edit. If they decline, drop it.
 1. Action items are `- [ ] Owner — what`, without an owner for the user's
-   own. Notes are plain bullets, `- [[topic-slug]] — what`. Put the evidence in
-   the line: a ticket ID, PR, URL, or "decided in a Claude session on
-   YYYY-MM-DD".
+   own. Notes are plain bullets, `- [[topic-slug]] — what`. An idea is
+   `- idea: the thought`, or `- idea: [[topic-or-area]] — the thought`. An
+   idea is not an action item. Show it for a yes, the same as an action item.
+   Put the evidence in the line: a ticket ID, PR, URL, or "decided in a Claude
+   session on YYYY-MM-DD".
