@@ -398,8 +398,9 @@ on every run:
    `source_id: "agent-YYYY-MM-DD-<folder>"` and the title
    `Claude sessions in <folder>, YYYY-MM-DD`. Each line becomes a bullet under
    `## Key points` that starts with its kind, such as
-   `- used — [[file-sync]], [[ENG-452]] for the retry logic`. If the
-   note exists, add the new bullets to it.
+   `- used — [[file-sync]], [[ENG-452]] for the retry logic`. Skip a
+   `thought` line that stays in `agent-inbox.md` because that thought is
+   already archived or acted. If the note exists, add the new bullets to it.
 1. Apply each line by its kind:
    - `used`: nothing more. The index counts which notes sessions use, and
      which they use together.
@@ -409,7 +410,10 @@ on every run:
      `— disputed YYYY-MM-DD: what the session found ([[agent-...]])`. Don't
      change or strike the bullet; a later source or I settle it.
    - `link`: add the link where the line says: a note to a bullet's links, or
-     two areas or topics to each other's `## Related`.
+     two areas or topics to each other's `## Related`. When one note is a
+     thought, add the other to that thought's `topics:` or `areas:` when it
+     is a topic or area, and add a `## Related` bullet that links it. Do not
+     change the thought's status.
    - `fact`: add it to the area's `## Facts`, citing the agent note, when the
      line names its evidence: a file and commit, a URL, or "the user said".
      Without evidence, file it as a gap instead.

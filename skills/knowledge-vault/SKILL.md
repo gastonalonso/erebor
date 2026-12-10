@@ -97,8 +97,8 @@ the user in one line what you added. One line per item:
 - `stale — [[note]] says X; <evidence> shows Y`: the code or the user
   contradicted the vault.
 - `link — [[a]] and [[b]]: <how they relate>`: a connection the vault doesn't
-  show, such as the PR behind an action item, or two areas that bear on one
-  task.
+  show, such as the PR behind an action item, two areas that bear on one
+  task, or an open thought and the topic the work belongs to.
 - `fact — [[area-or-topic]] — <what you established>, per <evidence>`: a
   lasting fact about how a system works. Not the status of your task.
 
