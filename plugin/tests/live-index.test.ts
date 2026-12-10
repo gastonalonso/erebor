@@ -22,6 +22,10 @@ describe('isInNoteFolder', () => {
     assert.ok(isInNoteFolder('sources/linear/ENG-1.md'));
   });
 
+  it('takes a thought note', () => {
+    assert.ok(isInNoteFolder('thoughts/cache-the-manifest.md'));
+  });
+
   it('leaves out the generated index', () => {
     assert.ok(!isInNoteFolder('index/map.md'));
   });

@@ -31,6 +31,10 @@ def person(slug, name, **meta):
     return note(f"people/{slug}.md", name=name, **meta)
 
 
+def thought(name, body="", **meta):
+    return note(f"thoughts/{name}.md", body, **meta)
+
+
 def index(*notes):
     return vault_index.build(list(notes))
 
@@ -109,6 +113,34 @@ class MapTest(unittest.TestCase):
         ]
         text = index(*notes)["map.md"]
         self.assertIn("in 2 source notes", line_for(text, "- [[jane-"))
+
+    def test_open_thought_is_a_map_line_and_not_knowledge(self):
+        idea = thought(
+            "cache-the-manifest",
+            status="open",
+            by="user",
+            description="Cache the manifest locally",
+            topics=["checkout-redesign"],
+        )
+        files = index(idea)
+        line = line_for(files["map.md"], "- [[cache-the-manifest]]")
+        self.assertEqual(
+            line,
+            "- [[cache-the-manifest]] — open — Cache the manifest locally"
+            " · by: user · topics: [[checkout-redesign]]",
+        )
+        self.assertNotIn("Cache the manifest locally", files["knowledge.md"])
+
+    def test_archived_thought_stays_on_the_map_with_its_status(self):
+        idea = thought(
+            "cache-the-manifest",
+            status="archived",
+            description="Cache the manifest locally",
+        )
+        text = index(idea)["map.md"]
+        self.assertIn(
+            "— archived —", line_for(text, "- [[cache-the-manifest]]")
+        )
 
 
 class KnowledgeTest(unittest.TestCase):
@@ -206,6 +238,16 @@ class LintTest(unittest.TestCase):
     def test_agent_note_is_never_unfiled(self):
         agent = source("agent-2026-11-18-app", folder="agent")
         self.assertNotIn("Unfiled", self.lint(agent))
+
+    def test_thought_naming_a_missing_topic_is_flagged(self):
+        notes = [
+            topic("checkout"),
+            thought("cache-the-manifest", topics=["missing"]),
+            thought("keep-the-note", topics=["checkout"]),
+        ]
+        text = self.lint(*notes)
+        self.assertIn("[[cache-the-manifest]] names topic `missing`", text)
+        self.assertNotIn("[[keep-the-note]] names topic", text)
 
     def test_frontmatter_naming_a_dropped_topic_is_flagged(self):
         notes = [

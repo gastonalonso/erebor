@@ -23,6 +23,7 @@ const TICKETS_INTRO =
   'Every ticket and pull request with a note, or that two or more notes ' +
   'mention, and where it comes up.';
 const STATUS_ORDER = ['active', 'paused', 'proposed', 'archived'];
+const THOUGHT_ORDER = ['open', 'acted', 'archived'];
 const AGENT = 'agent';
 const KINDS: Record<string, string> = {
   Facts: 'fact',
@@ -134,6 +135,22 @@ function personLine(vault: Vault, person: Note): string {
   return `- [[${person.name}]] — ${name} — ${joined(parts)}`;
 }
 
+function thoughtRank(thought: Note): number {
+  const index = THOUGHT_ORDER.indexOf(shown(thought.meta.get('status')));
+  return index < 0 ? THOUGHT_ORDER.length : index;
+}
+
+function thoughtLine(thought: Note): string {
+  const status = shown(thought.meta.get('status')) || 'open';
+  const parts = [
+    shown(thought.meta.get('description')),
+    labelled('by', shown(thought.meta.get('by'))),
+    labelled('topics', links(asList(thought.meta.get('topics')))),
+    labelled('areas', links(asList(thought.meta.get('areas')))),
+  ];
+  return `- [[${thought.name}]] — ${status} — ${joined(parts)}`;
+}
+
 function statusRank(topic: Note): number {
   const status = topic.meta.get('status');
   return typeof status === 'string'
@@ -146,6 +163,10 @@ function renderMap(vault: Vault): string {
     (one, other) =>
       statusRank(one) - statusRank(other) || compare(one.name, other.name),
   );
+  const thoughts = [...vault.thoughts].sort(
+    (one, other) =>
+      thoughtRank(one) - thoughtRank(other) || compare(one.name, other.name),
+  );
   const dropped = vault.dropped.map(
     (topic) => `- ${topic.name} — ${printed(topic, 'description', '')}`,
   );
@@ -153,6 +174,10 @@ function renderMap(vault: Vault): string {
     ...section('Areas', vault.areas.map((area) => hubLine(vault, area))),
     ...section('Topics', topics.map((topic) => hubLine(vault, topic))),
     ...section('People', vault.people.map((p) => personLine(vault, p))),
+    ...section(
+      'Thoughts',
+      thoughts.map((thought) => thoughtLine(thought)),
+    ),
     ...section('Dropped topics', dropped),
   ]);
 }

@@ -70,7 +70,7 @@ def _missing_slugs(vault) -> list:
         "areas": {area.name for area in vault.areas},
     }
     lines = []
-    for note in vault.sources + vault.topics:
+    for note in vault.sources + vault.topics + vault.thoughts:
         for field, names in known.items():
             missing = set(as_list(note.meta.get(field))) - names
             kind = field.removesuffix("s")

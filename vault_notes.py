@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-NOTE_FOLDERS = ("areas", "topics", "people", "sources")
+NOTE_FOLDERS = ("areas", "topics", "people", "sources", "thoughts")
 FENCE = "---\n"
 FIELD = re.compile(r"^([A-Za-z_][\w-]*):\s*(.*)$")
 LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")

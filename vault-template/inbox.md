@@ -1,9 +1,16 @@
 # Inbox
 
-Things to file, one per line. Action items are `- [ ] Owner — what`; the
-owner is optional, and a line without one is mine. Notes are plain bullets:
-an answer to an open question, a link between items, or a decision or detail,
-as `- [[topic-slug]] — what` when the topic is known. The next ingest run
-files each line and removes it from here. A line it can't file stays, with a
-note saying why.
+Things to file, one per line. The next ingest run files each line and removes
+it from here. A line it can't file stays, with a note saying why.
 
+An action item is `- [ ] Owner — what`. The owner is optional, and a line
+without one is mine.
+
+A note is a plain bullet: an answer to an open question, a link between
+items, or a decision or detail. When the topic is known, write
+`- [[topic-slug]] — what`.
+
+To add an idea, write `- idea: the thought`. When you already know the topic
+or area, write `- idea: [[topic-or-area]] — the thought`. The run files that
+line as a note in `thoughts/`. It stays an idea until you dismiss it or turn
+it into an action from the Thoughts dashboard.
