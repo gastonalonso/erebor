@@ -75,7 +75,8 @@ function missingSlugs(vault: Vault): string[] {
     topics: new Set(vault.topics.map((topic) => topic.name)),
     areas: new Set(vault.areas.map((area) => area.name)),
   };
-  return [...vault.sources, ...vault.topics].flatMap((note) =>
+  const notes = [...vault.sources, ...vault.topics, ...vault.thoughts];
+  return notes.flatMap((note) =>
     Object.entries(known).flatMap(([field, names]) => {
       const named = new Set(asList(note.meta.get(field)));
       const missing = [...named].filter((slug) => !names.has(slug));

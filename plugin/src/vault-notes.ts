@@ -16,7 +16,7 @@ import {
   strip,
 } from './python.ts';
 
-export const NOTE_FOLDERS = ['areas', 'topics', 'people', 'sources'];
+export const NOTE_FOLDERS = ['areas', 'topics', 'people', 'sources', 'thoughts'];
 const NOTE_SUFFIX = '.md';
 const FENCE = '---\n';
 const CLOSING_FENCE = `\n${FENCE}`;
