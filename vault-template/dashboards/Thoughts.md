@@ -54,20 +54,6 @@ function updated(page) {
   return value ?? "";
 }
 
-function sizeColumns(widths) {
-  const table = dv.container.querySelector("table:last-of-type");
-  table.style.tableLayout = "fixed";
-  table.style.width = "100%";
-  const heads = (table.tHead?.rows[0] ?? table.rows[0])?.cells ?? [];
-  widths.forEach((width, index) => {
-    if (heads[index]) heads[index].style.width = width;
-  });
-  for (const row of table.tBodies[0]?.rows ?? []) {
-    if (row.cells[0]) row.cells[0].style.overflowWrap = "anywhere";
-    if (row.cells[1]) row.cells[1].style.whiteSpace = "normal";
-  }
-}
-
 dv.header(3, "Open");
 dv.table(
   ["Thought", "Idea", "Updated", ""],
@@ -76,7 +62,6 @@ dv.table(
     .sort(p => p.last_updated, "desc")
     .map(p => [p.file.link, p.description ?? "", updated(p), openActions(p)])
 );
-sizeColumns(["14%", "58%", "12%", "16%"]);
 
 dv.header(3, "Acted");
 dv.table(
@@ -86,7 +71,6 @@ dv.table(
     .sort(p => p.last_updated, "desc")
     .map(p => [p.file.link, p.description ?? "", p.action ?? ""])
 );
-sizeColumns(["14%", "56%", "30%"]);
 
 dv.header(3, "Archived");
 dv.table(
@@ -96,5 +80,4 @@ dv.table(
     .sort(p => p.last_updated, "desc")
     .map(p => [p.file.link, p.description ?? "", updated(p)])
 );
-sizeColumns(["14%", "74%", "12%"]);
 ```
