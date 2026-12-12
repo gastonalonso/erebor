@@ -14,3 +14,8 @@ To add an idea, write `- idea: the thought`. When you already know the topic
 or area, write `- idea: [[topic-or-area]] — the thought`. The run files that
 line as a note in `thoughts/`. It stays an idea until you dismiss it or turn
 it into an action from the Thoughts dashboard.
+
+To record an architectural decision, write
+`- adr: <product> — <decision>`. The run files a draft under
+`adrs/drafts/<product>/`. It is not in force until you check Approved and
+move it to `adrs/<product>/`.
