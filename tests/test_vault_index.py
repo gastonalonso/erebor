@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 import vault_index
@@ -33,6 +34,33 @@ def person(slug, name, **meta):
 
 def thought(name, body="", **meta):
     return note(f"thoughts/{name}.md", body, **meta)
+
+
+ADR_BODY = """
+## Approval
+
+- [ ] Approved
+
+## Context
+
+Buyers drop off at account creation.
+
+## Decision
+
+Guest checkout is web-only for v1.
+"""
+ACCEPTED_BODY = ADR_BODY.replace("- [ ] Approved", "- [x] Approved")
+
+
+def adr(folder, slug, body=ADR_BODY, *, drafts=False, **meta):
+    meta.setdefault("adr", slug)
+    meta.setdefault("product", folder)
+    meta.setdefault("title", "Guest checkout is web-only for v1")
+    meta.setdefault("status", "draft" if drafts else "accepted")
+    meta.setdefault("date", "2026-10-28")
+    meta.setdefault("last_updated", date.today().isoformat())
+    place = f"adrs/drafts/{folder}" if drafts else f"adrs/{folder}"
+    return note(f"{place}/{slug}.md", body, **meta)
 
 
 def index(*notes):
@@ -79,7 +107,9 @@ class MapTest(unittest.TestCase):
             source("ENG-1", topics=["checkout", "payments"]),
         ]
         text = index(*notes)["map.md"]
-        self.assertIn("see also: [[payments]]", line_for(text, "- [[checkout]]"))
+        self.assertIn(
+            "see also: [[payments]]", line_for(text, "- [[checkout]]")
+        )
 
     def test_notes_an_agent_session_used_together_see_each_other(self):
         used = "## Key points\n\n- used — [[checkout]], [[payments]] for X\n"
@@ -89,7 +119,9 @@ class MapTest(unittest.TestCase):
             source("agent-2026-11-18-app", used, folder="agent"),
         ]
         text = index(*notes)["map.md"]
-        self.assertIn("see also: [[checkout]]", line_for(text, "- [[payments]]"))
+        self.assertIn(
+            "see also: [[checkout]]", line_for(text, "- [[payments]]")
+        )
 
     def test_use_by_agent_sessions_is_counted(self):
         used = "## Key points\n\n- used — [[checkout]] for X\n"
@@ -280,6 +312,188 @@ class LintTest(unittest.TestCase):
     def test_ticket_in_three_notes_without_its_own_is_flagged(self):
         notes = [source(f"E-{n}", "## Summary\n\nOPS-9.\n") for n in range(3)]
         self.assertIn("- OPS-9 (3 notes)", self.lint(*notes))
+
+
+class AdrTest(unittest.TestCase):
+    def lint(self, *notes):
+        return index(*notes)["lint.md"]
+
+    def test_accepted_adrs_are_grouped_by_product(self):
+        notes = [
+            adr("payments", "guest-checkout", ACCEPTED_BODY),
+            adr(
+                "billing",
+                "invoice-pdf",
+                ACCEPTED_BODY,
+                title="Invoices are PDF",
+            ),
+        ]
+        text = index(*notes)["map.md"]
+        self.assertLess(text.index("### billing"), text.index("### payments"))
+        self.assertEqual(
+            line_for(text, "- [[invoice-pdf]]"),
+            "- [[invoice-pdf]] — accepted — Invoices are PDF · 2026-10-28",
+        )
+        self.assertIn("## ADRs", text)
+        self.assertNotIn("## Drafts", text)
+
+    def test_drafts_are_listed_apart_from_accepted_adrs(self):
+        notes = [
+            adr("payments", "guest-checkout", ACCEPTED_BODY),
+            adr(
+                "payments", "mobile-guest", drafts=True, title="No mobile guest"
+            ),
+        ]
+        text = index(*notes)["map.md"]
+        drafts = text.split("## Drafts", 1)[1]
+        accepted = text.split("## Drafts", 1)[0]
+        self.assertIn("- [[guest-checkout]] — accepted —", accepted)
+        self.assertNotIn("[[mobile-guest]]", accepted)
+        self.assertIn(
+            "- [[mobile-guest]] — draft — No mobile guest · 2026-10-28",
+            drafts,
+        )
+
+    def test_accepted_adr_is_knowledge_and_a_draft_is_not(self):
+        notes = [
+            topic(
+                "checkout",
+                "## Decisions\n\n- 2026-10-28 — Web only. ([[ENG-1]])\n",
+            ),
+            adr("payments", "guest-checkout", ACCEPTED_BODY),
+            adr(
+                "payments", "mobile-guest", drafts=True, title="No mobile guest"
+            ),
+        ]
+        text = index(*notes)["knowledge.md"]
+        self.assertIn(
+            "- decision · [[checkout]] · 2026-10-28 — Web only.", text
+        )
+        self.assertIn(
+            "- [[guest-checkout]] · payments · "
+            "Guest checkout is web-only for v1",
+            text,
+        )
+        self.assertNotIn("No mobile guest", text)
+        self.assertNotIn("[[mobile-guest]]", text)
+
+    def test_superseded_adr_stays_on_the_map_and_out_of_knowledge(self):
+        old = adr(
+            "payments",
+            "guest-checkout",
+            ACCEPTED_BODY,
+            status="superseded",
+        )
+        files = index(old)
+        self.assertIn("— superseded —", files["map.md"])
+        self.assertNotIn("guest-checkout", files["knowledge.md"])
+
+    def test_agent_use_of_an_adr_is_counted(self):
+        used = "## Key points\n\n- used — [[guest-checkout]] for checkout\n"
+        notes = [
+            adr("payments", "guest-checkout", ACCEPTED_BODY),
+            source("agent-2026-11-18-app", used, folder="agent"),
+        ]
+        text = index(*notes)["map.md"]
+        self.assertIn("used 1", line_for(text, "- [[guest-checkout]]"))
+
+    def test_supersedes_link_is_on_the_map_line(self):
+        draft = adr(
+            "payments",
+            "guest-checkout-native",
+            drafts=True,
+            supersedes=["guest-checkout"],
+            title="Guest checkout includes the apps",
+        )
+        text = index(draft)["map.md"]
+        self.assertIn("supersedes: [[guest-checkout]]", text)
+
+    def test_a_complete_draft_and_accepted_note_are_tidy(self):
+        notes = [
+            adr("payments", "guest-checkout", ACCEPTED_BODY),
+            adr("payments", "mobile-guest", drafts=True),
+        ]
+        self.assertIn("Nothing to tidy", self.lint(*notes))
+
+    def test_adr_naming_a_missing_topic_is_flagged(self):
+        draft = adr("payments", "mobile-guest", drafts=True, topics=["missing"])
+        self.assertIn(
+            "[[mobile-guest]] names topic `missing`", self.lint(draft)
+        )
+
+    def test_draft_outside_the_drafts_folder_is_flagged(self):
+        misplaced = adr(
+            "payments", "mobile-guest", drafts=False, status="draft"
+        )
+        self.assertIn(
+            "[[mobile-guest]] — draft is outside adrs/drafts/",
+            self.lint(misplaced),
+        )
+
+    def test_accepted_adr_left_in_drafts_is_flagged(self):
+        misplaced = adr(
+            "payments",
+            "guest-checkout",
+            ACCEPTED_BODY,
+            drafts=True,
+            status="accepted",
+        )
+        self.assertIn(
+            "[[guest-checkout]] — `accepted` ADR is still under adrs/drafts/",
+            self.lint(misplaced),
+        )
+
+    def test_product_that_does_not_match_the_folder_is_flagged(self):
+        wrong = adr(
+            "payments", "guest-checkout", ACCEPTED_BODY, product="billing"
+        )
+        self.assertIn(
+            "[[guest-checkout]] — product `billing` does not match folder "
+            "`payments`",
+            self.lint(wrong),
+        )
+
+    def test_missing_approval_and_empty_decision_are_flagged(self):
+        body = "## Context\n\nBuyers drop off. ([[ENG-1]])\n"
+        bare = adr("payments", "guest-checkout", body, drafts=True)
+        text = self.lint(bare)
+        self.assertIn("[[guest-checkout]] — missing Approval", text)
+        self.assertIn("[[guest-checkout]] — empty Decision", text)
+        self.assertNotIn("[[guest-checkout]] — empty Context", text)
+
+    def test_checked_approval_on_a_draft_is_flagged(self):
+        checked = adr("payments", "mobile-guest", ACCEPTED_BODY, drafts=True)
+        self.assertIn(
+            "[[mobile-guest]] — Approval is checked on a draft",
+            self.lint(checked),
+        )
+
+    def test_accepted_adr_with_the_box_unchecked_is_flagged(self):
+        open_box = adr(
+            "payments", "guest-checkout", ADR_BODY, status="accepted"
+        )
+        self.assertIn(
+            "[[guest-checkout]] — accepted ADR is not Approved",
+            self.lint(open_box),
+        )
+
+    def test_aging_draft_is_flagged_and_a_newer_one_is_not(self):
+        old = (date.today() - timedelta(days=14)).isoformat()
+        fresh = (date.today() - timedelta(days=13)).isoformat()
+        stale = adr("payments", "old-choice", drafts=True, last_updated=old)
+        recent = adr("payments", "new-choice", drafts=True, last_updated=fresh)
+        text = self.lint(stale, recent)
+        self.assertIn(f"[[old-choice]] — aging draft ({old})", text)
+        self.assertNotIn("[[new-choice]] — aging draft", text)
+
+    def test_adr_slug_must_match_the_filename(self):
+        wrong = adr(
+            "payments", "guest-checkout", ACCEPTED_BODY, adr="other-name"
+        )
+        self.assertIn(
+            "[[guest-checkout]] — adr `other-name` does not match the filename",
+            self.lint(wrong),
+        )
 
 
 class RebuildTest(unittest.TestCase):

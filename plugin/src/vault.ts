@@ -26,6 +26,7 @@ export class Vault {
   readonly topics: Note[];
   readonly hubs: Note[];
   readonly thoughts: Note[];
+  readonly adrs: Note[];
   readonly evidence = new Map<string, Set<string>>();
   readonly personNamed = new Map<string, string>();
   readonly tickets = new Map<string, Note>();
@@ -44,6 +45,7 @@ export class Vault {
     this.topics = topics.filter((topic) => !isDropped(topic));
     this.hubs = [...this.areas, ...this.topics];
     this.thoughts = this.inFolder('thoughts');
+    this.adrs = this.inFolder('adrs');
     for (const hub of this.hubs) {
       this.evidence.set(hub.name, this.evidenceFor(hub));
     }

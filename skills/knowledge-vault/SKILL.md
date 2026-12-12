@@ -2,11 +2,13 @@
 name: knowledge-vault
 description: >
   Read the user's Obsidian knowledge vault (@@VAULT@@): how their systems
-  work, what was decided and why, what must keep holding, who owns what, and
-  what is still open, captured from meetings, Linear, GitHub and Slack. Use
-  before deciding how to build or change something in the user's work
-  projects; before drafting or updating a Linear ticket, PR description, plan
-  or spec; when the user asks what was decided, why, or by whom; or when the
+  work, what was decided and why, including the accepted ADRs for a product,
+  what must keep holding, who owns what, and what is still open, captured
+  from meetings, Linear, GitHub and Slack. Use before deciding how to build
+  or change something in the user's work projects; before drafting or
+  updating a Linear ticket, PR description, plan or spec; when the user asks
+  what was decided, why, or by whom; when the session settles a large
+  architectural decision, which you record as a draft ADR; or when the
   session names a ticket ID, system or person that may have history there.
   Afterwards, record what you used and learned in its agent inbox.
 ---
@@ -15,29 +17,37 @@ description: >
 
 The vault at `@@VAULT@@` is the user's record of their work. Area notes say
 how a system, product area or process works now. Topic notes track each
-project's decisions, constraints and open questions. People notes say who owns
-and decides what. Source notes hold one meeting, ticket, PR or Slack thread
-each. Headless ingest runs build it, so treat it as a summary with citations,
-not as the record itself. If the folder doesn't exist, say so and carry on
-without it.
+project's decisions, constraints and open questions. ADR notes record lasting
+decisions for a product. People notes say who owns and decides what. Source
+notes hold one meeting, ticket, PR or Slack thread each. The guide is
+`cloth.md` at the vault root. Headless ingest runs build the vault, so treat
+it as a summary with citations, not as the record itself. If the folder
+doesn't exist, say so and carry on without it.
 
-Prefer the Read, Grep and Glob tools on it: they are pre-approved for the
+Prefer the Read, Grep and Glob tools on it. They are pre-approved for the
 vault. You may append to `agent-inbox.md` on your own, as "Recording what you
-used and learned" describes. Never change any other vault file on your own:
-suggest the change and wait for the user's yes, as "Adding to the vault"
-describes.
+used and learned" describes. You may create and edit draft ADRs under
+`adrs/drafts/` on your own, as "Recording an architectural decision"
+describes. Never check Approved, and never set `status: accepted`. Never
+change any other vault file on your own. Suggest the change and wait for the
+user's yes, as "Adding to the vault" describes.
 
 ## Finding what applies
 
-1. Read `index/map.md`. It lists every area, topic and person in one line,
-   with a description, other names, and the notes most tied to it. Read the
-   Thoughts section too. An open thought is an idea, not a decision. If the
-   work is that idea, tell the user and append a `link` line. Match by
+1. Read `index/map.md`. It lists every area, topic, person and ADR in one
+   line, with a description, other names, and the notes most tied to it.
+   Read the Thoughts section too. An open thought is an idea, not a decision.
+   If the work is that idea, tell the user and append a `link` line. Match by
    meaning, not exact words.
+1. When the work is for a product, read that product's ADRs from the map.
+   Accepted notes are under **ADRs**, grouped by product. Drafts are under
+   **Drafts** and are not binding. Then read each accepted note that bears
+   on the work at `adrs/<product>/<slug>.md`. If you cannot tell which
+   product, ask. Do not guess, and do not stop at topic `## Decisions`.
 1. Grep `index/` for the terms, ticket IDs and names in play. `knowledge.md`
    has every live fact, decision, constraint and question as one line, tagged
-   with its note. `tickets.md` has every ticket and PR with its topics and the
-   notes that mention it.
+   with its note, and each accepted ADR. Drafts are not in it. `tickets.md`
+   has every ticket and PR with its topics and the notes that mention it.
 1. Read the matching area notes first, then the topic notes.
    `status: proposed` means not yet confirmed. `status: archived` only means
    the project is off the user's dashboard: what it decided still holds, and
@@ -49,10 +59,13 @@ describes.
 
 ## Using it
 
-- Before drafting or deciding, tell the user which areas and topics you used
-  and their `last_updated` dates, then the facts, decisions, constraints and
-  open questions that bear on the work. Struck-through decisions are
-  superseded: mention one only to avoid reviving it.
+- Before drafting or deciding, tell the user which areas, topics, and
+  accepted ADRs you used and their `last_updated` dates, then the facts,
+  decisions, constraints and open questions that bear on the work. Prefer an
+  accepted ADR over a topic or area `## Decisions` bullet when they disagree
+  about how the product works. A draft ADR is not binding unless the user
+  says to follow it. Struck-through decisions are superseded. Mention one
+  only to avoid reviving it.
 - The user and the code win. When either contradicts the vault, say so, go
   with them, and record it as `stale` in the agent inbox. The vault is only as
   fresh as the last ingest run (`finishedAt` in `.state/last-run.json`).
@@ -87,7 +100,8 @@ the user in one line what you added. One line per item:
 `- YYYY-MM-DD · <name of your working folder> · <kind> — text`
 
 - `used — [[note]], [[note]] for <the task in a few words>`: the area, topic,
-  people and source notes one task relied on. One line per task.
+  ADR, people and source notes one task relied on. One line per task. Name
+  an ADR when the task relied on it.
 - `gap — <question>`: something you needed that the vault couldn't answer,
   with what it did have.
 - `thought — [[topic]] — <the idea>`: an idea this session noticed that the
@@ -112,14 +126,50 @@ Rules:
   user's word. What belongs to the user to say goes through "Adding to the
   vault" instead.
 
+## Recording an architectural decision
+
+When this session settles a large architectural decision, write a draft ADR
+yourself. Do not wait to be asked. Do not leave only a topic `## Decisions`
+bullet or an inbox line in its place.
+
+A decision is architectural when the evidence settles a choice that will
+constrain later work for a product. That includes a system boundary, a
+persistence or API contract, an auth model, a sync or ownership rule, a
+cross-cutting packaging or deployment shape, and a standing choice about how
+that product will or will not work from now on. A local implementation
+detail, a one-off bugfix, ticket wording, a sprint-only scope, or a
+preference still under discussion is not an ADR.
+
+1. Name the product. If you cannot tell which product, ask. Do not guess.
+1. If an accepted ADR already records the same choice, cite it and stop. If
+   the choice changed, set `supersedes` on the new draft to that ADR. Do not
+   edit the accepted note's Decision, and do not check Approved.
+1. Write `adrs/drafts/<product>/<slug>.md`. `status` is `draft`. The Approval
+   line is `- [ ] Approved`. `product` matches the folder. `adr` matches the
+   filename. `date` and `last_updated` are today's local date. Fill Context
+   and Decision. Leave out an empty section other than Approval.
+1. End each claim with a `[[source-note]]` when one exists. Otherwise end it
+   with the evidence in words: a file and commit, a URL, or "the user said
+   on YYYY-MM-DD". Do not invent a source note.
+1. Do not check Approved. Do not set `status: accepted`. Do not move the file
+   to `adrs/<product>/`. The user does that.
+1. Tell the user in one line which draft you wrote. Then append a `used` line
+   that names it.
+
+The slug is lowercase words joined by hyphens. There is no ADR number. A
+decision that spans products lives under the product it constrains most.
+
 ## Adding to the vault
 
 Some things are the user's to say, and get recorded as theirs:
 
 - an action item, the user's or someone else's
 - an answer to one of the vault's open questions
-- a decision
+- a decision that is not architectural
 - an idea the user states
+
+An architectural decision is not one of these lines. Write it as a draft ADR,
+as "Recording an architectural decision" describes, without waiting for a yes.
 
 Ingest picks up new tickets, PRs and meetings on its own, so add these only
 when the session turns up what no source will carry. Append lines to

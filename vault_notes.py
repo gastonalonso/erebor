@@ -7,7 +7,15 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-NOTE_FOLDERS = ("areas", "topics", "people", "sources", "thoughts")
+NOTE_FOLDERS = ("areas", "topics", "people", "sources", "thoughts", "adrs")
+ADR_FOLDER = "adrs"
+NON_DRAFT_STATUSES = frozenset(
+    {"accepted", "superseded", "deprecated", "rejected"}
+)
+KNOWN_ADR_STATUSES = NON_DRAFT_STATUSES | {"draft"}
+APPROVAL_CHECKED = "checked"
+APPROVAL_UNCHECKED = "unchecked"
+APPROVAL_MISSING = "missing"
 FENCE = "---\n"
 FIELD = re.compile(r"^([A-Za-z_][\w-]*):\s*(.*)$")
 LIST_ITEM = re.compile(r"^\s*-\s+(.*)$")
@@ -73,6 +81,55 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
         elif item and key:
             meta[key] = [*as_list(meta[key]), _scalar(item[1])]
     return meta, body
+
+
+@dataclass(frozen=True)
+class AdrPlace:
+    product: str | None
+    drafts: bool
+
+
+def adr_place(path: str) -> AdrPlace:
+    parts = path.split("/")
+    under_adrs = parts[:1] == [ADR_FOLDER]
+    drafts = under_adrs and parts[1:2] == ["drafts"]
+    segments = parts[2:] if drafts else parts[1:]
+    named = (
+        len(segments) == 2 and bool(segments[0]) and segments[1].endswith(".md")
+    )
+    product = segments[0] if under_adrs and named else None
+    return AdrPlace(product, drafts)
+
+
+def shown_product(note: Note) -> str:
+    place = adr_place(note.path)
+    if place.product:
+        return place.product
+    return str(note.meta.get("product") or "") or "unknown"
+
+
+def section_body(body: str, heading: str) -> str:
+    lines, capture = [], False
+    for line in body.splitlines():
+        found = HEADING.match(line)
+        if found:
+            if capture:
+                break
+            capture = found[1] == heading
+            continue
+        if capture:
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def approval_state(note: Note) -> str:
+    for bullet in note.sections.get("Approval", []):
+        token = bullet.casefold()
+        if token == "[ ] approved":
+            return APPROVAL_UNCHECKED
+        if token == "[x] approved":
+            return APPROVAL_CHECKED
+    return APPROVAL_MISSING
 
 
 def parse_sections(body: str) -> dict:

@@ -1,7 +1,19 @@
 /** Lists what in the vault needs tidying, for ingest runs and for me. */
 
 import { casefold, compare, setDefault, shown } from './python.ts';
-import { type Note, asList, printed } from './vault-notes.ts';
+import {
+  APPROVAL_CHECKED,
+  APPROVAL_MISSING,
+  APPROVAL_UNCHECKED,
+  KNOWN_ADR_STATUSES,
+  NON_DRAFT_STATUSES,
+  type Note,
+  adrPlace,
+  approvalState,
+  asList,
+  printed,
+  sectionBody,
+} from './vault-notes.ts';
 import type { Vault } from './vault.ts';
 
 export const INTRO =
@@ -18,6 +30,9 @@ const ARCHIVED = 'archived';
 // How many notes a name or ticket shows up in before it earns its own note.
 const RECURRING = 3;
 const TEASER_LENGTH = 100;
+const DRAFT_STALE_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function links(names: Iterable<string>): string {
   const sorted = [...names].sort(compare);
@@ -75,7 +90,12 @@ function missingSlugs(vault: Vault): string[] {
     topics: new Set(vault.topics.map((topic) => topic.name)),
     areas: new Set(vault.areas.map((area) => area.name)),
   };
-  const notes = [...vault.sources, ...vault.topics, ...vault.thoughts];
+  const notes = [
+    ...vault.sources,
+    ...vault.topics,
+    ...vault.thoughts,
+    ...vault.adrs,
+  ];
   return notes.flatMap((note) =>
     Object.entries(known).flatMap(([field, names]) => {
       const named = new Set(asList(note.meta.get(field)));
@@ -150,6 +170,98 @@ function uncited(vault: Vault): string[] {
   );
 }
 
+function localToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function parseDay(raw: string): Date | null {
+  const match = ISO_DAY.exec(raw);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  const same =
+    parsed.getFullYear() === year &&
+    parsed.getMonth() === month - 1 &&
+    parsed.getDate() === day;
+  return same ? parsed : null;
+}
+
+function draftIsOld(note: Note, today: Date): boolean {
+  const raw =
+    shown(note.meta.get('last_updated')) || shown(note.meta.get('date'));
+  const decided = parseDay(raw);
+  if (!decided) return true;
+  const days = Math.round((today.getTime() - decided.getTime()) / DAY_MS);
+  return days >= DRAFT_STALE_DAYS;
+}
+
+function adrIssues(vault: Vault): string[] {
+  const today = localToday();
+  return [...vault.adrs]
+    .sort((one, other) => compare(one.name, other.name))
+    .flatMap((note) => {
+      const place = adrPlace(note.path);
+      const status = shown(note.meta.get('status'));
+      const metaProduct = shown(note.meta.get('product'));
+      const slug = shown(note.meta.get('adr'));
+      const lines: string[] = [];
+      if (!KNOWN_ADR_STATUSES.includes(status)) {
+        const label = status ? `\`${status}\`` : 'missing';
+        lines.push(
+          `- [[${note.name}]] — status ${label} is not a known ADR status`,
+        );
+      }
+      if (place.product === null) {
+        lines.push(
+          `- [[${note.name}]] — path is not adrs/<product>/ or adrs/drafts/<product>/`,
+        );
+      } else if (metaProduct !== place.product) {
+        const label = metaProduct ? `\`${metaProduct}\`` : 'missing';
+        lines.push(
+          `- [[${note.name}]] — product ${label} does not match folder \`${place.product}\``,
+        );
+      }
+      if (status === 'draft' && !place.drafts) {
+        lines.push(`- [[${note.name}]] — draft is outside adrs/drafts/`);
+      }
+      if (NON_DRAFT_STATUSES.includes(status) && place.drafts) {
+        lines.push(
+          `- [[${note.name}]] — \`${status}\` ADR is still under adrs/drafts/`,
+        );
+      }
+      const approval = approvalState(note);
+      if (approval === APPROVAL_MISSING) {
+        lines.push(`- [[${note.name}]] — missing Approval`);
+      } else if (status === 'draft' && approval === APPROVAL_CHECKED) {
+        lines.push(`- [[${note.name}]] — Approval is checked on a draft`);
+      } else if (status === 'accepted' && approval === APPROVAL_UNCHECKED) {
+        lines.push(`- [[${note.name}]] — accepted ADR is not Approved`);
+      }
+      for (const heading of ['Context', 'Decision']) {
+        if (!sectionBody(note.body, heading)) {
+          lines.push(`- [[${note.name}]] — empty ${heading}`);
+        }
+      }
+      if (status === 'draft' && draftIsOld(note, today)) {
+        const when =
+          shown(note.meta.get('last_updated')) ||
+          shown(note.meta.get('date')) ||
+          'undated';
+        lines.push(`- [[${note.name}]] — aging draft (${when})`);
+      }
+      if (slug !== note.name) {
+        const label = slug ? `\`${slug}\`` : 'missing';
+        lines.push(
+          `- [[${note.name}]] — adr ${label} does not match the filename`,
+        );
+      }
+      return lines;
+    });
+}
+
 function unnotedTickets(vault: Vault): string[] {
   const counts = new Map<string, number>();
   for (const [key, notes] of vault.mentions) {
@@ -197,6 +309,13 @@ const CHECKS: [string, string, (vault: Vault) => string[]][] = [
     'Mentioned without a note',
     `Tickets and pull requests that ${RECURRING} or more notes mention.`,
     unnotedTickets,
+  ],
+  [
+    'ADRs',
+    'Drafts in the wrong place, a product that does not match its ' +
+      'folder, a missing Approval line, an empty Context or Decision, ' +
+      `or a draft older than ${DRAFT_STALE_DAYS} days.`,
+    adrIssues,
   ],
 ];
 
