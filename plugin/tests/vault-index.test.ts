@@ -43,6 +43,48 @@ function thought(name: string, body = '', meta: Fields = {}): Note {
   return note(`thoughts/${name}.md`, body, meta);
 }
 
+const ADR_BODY = `
+## Approval
+
+- [ ] Approved
+
+## Context
+
+Buyers drop off at account creation.
+
+## Decision
+
+Guest checkout is web-only for v1.
+`;
+const ACCEPTED_BODY = ADR_BODY.replace('- [ ] Approved', '- [x] Approved');
+
+function isoDay(daysAgo = 0): string {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+  const month = String(day.getMonth() + 1).padStart(2, '0');
+  const date = String(day.getDate()).padStart(2, '0');
+  return `${day.getFullYear()}-${month}-${date}`;
+}
+
+function adr(
+  product: string,
+  slug: string,
+  body = ADR_BODY,
+  meta: Fields = {},
+  drafts = false,
+): Note {
+  const folder = drafts ? `adrs/drafts/${product}` : `adrs/${product}`;
+  return note(`${folder}/${slug}.md`, body, {
+    adr: slug,
+    product,
+    title: 'Guest checkout is web-only for v1',
+    status: drafts ? 'draft' : 'accepted',
+    date: '2026-10-28',
+    last_updated: isoDay(),
+    ...meta,
+  });
+}
+
 function index(...notes: Note[]): Record<string, string> {
   return vaultIndex.build(notes);
 }
@@ -338,6 +380,181 @@ describe('lint', () => {
 const LONG_AGO = new Date('2020-01-01T00:00:00Z');
 const INLINE_QUERY_TOPIC =
   '---\nstatus: active\ndescription: Shows `$= 1+1` inline\n---\n';
+
+describe('ADRs', () => {
+  it('groups accepted ADRs by product', () => {
+    const text = index(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY),
+      adr('billing', 'invoice-pdf', ACCEPTED_BODY, { title: 'Invoices are PDF' }),
+    )['map.md'];
+    assert.ok(text.indexOf('### billing') < text.indexOf('### payments'));
+    assert.equal(
+      lineFor(text, '- [[invoice-pdf]]'),
+      '- [[invoice-pdf]] — accepted — Invoices are PDF · 2026-10-28',
+    );
+    assert.ok(text.includes('## ADRs'));
+    assert.ok(!text.includes('## Drafts'));
+  });
+
+  it('lists drafts apart from accepted ADRs', () => {
+    const text = index(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY),
+      adr('payments', 'mobile-guest', ADR_BODY, { title: 'No mobile guest' }, true),
+    )['map.md'];
+    const [accepted, drafts] = text.split('## Drafts');
+    assert.ok(accepted.includes('- [[guest-checkout]] — accepted —'));
+    assert.ok(!accepted.includes('[[mobile-guest]]'));
+    assert.ok(
+      drafts.includes(
+        '- [[mobile-guest]] — draft — No mobile guest · 2026-10-28',
+      ),
+    );
+  });
+
+  it('puts an accepted ADR in knowledge and leaves a draft out', () => {
+    const text = index(
+      topic('checkout', '## Decisions\n\n- 2026-10-28 — Web only. ([[ENG-1]])\n'),
+      adr('payments', 'guest-checkout', ACCEPTED_BODY),
+      adr('payments', 'mobile-guest', ADR_BODY, { title: 'No mobile guest' }, true),
+    )['knowledge.md'];
+    assert.ok(text.includes('- decision · [[checkout]] · 2026-10-28 — Web only.'));
+    assert.ok(
+      text.includes(
+        '- [[guest-checkout]] · payments · Guest checkout is web-only for v1',
+      ),
+    );
+    assert.ok(!text.includes('No mobile guest'));
+    assert.ok(!text.includes('[[mobile-guest]]'));
+  });
+
+  it('keeps a superseded ADR on the map and out of knowledge', () => {
+    const files = index(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY, { status: 'superseded' }),
+    );
+    assert.ok(files['map.md'].includes('— superseded —'));
+    assert.ok(!files['knowledge.md'].includes('guest-checkout'));
+  });
+
+  it('counts an agent session that used an ADR', () => {
+    const used = '## Key points\n\n- used — [[guest-checkout]] for checkout\n';
+    const text = index(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY),
+      source('agent-2026-11-18-app', used, { source: 'agent' }),
+    )['map.md'];
+    assert.ok(lineFor(text, '- [[guest-checkout]]').includes('used 1'));
+  });
+
+  it('shows a supersedes link on the map line', () => {
+    const text = index(
+      adr(
+        'payments',
+        'guest-checkout-native',
+        ADR_BODY,
+        {
+          supersedes: ['guest-checkout'],
+          title: 'Guest checkout includes the apps',
+        },
+        true,
+      ),
+    )['map.md'];
+    assert.ok(text.includes('supersedes: [[guest-checkout]]'));
+  });
+
+  it('leaves a complete draft and an accepted note tidy', () => {
+    const text = lint(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY),
+      adr('payments', 'mobile-guest', ADR_BODY, {}, true),
+    );
+    assert.ok(text.includes('Nothing to tidy'));
+  });
+
+  it('flags an ADR that names a missing topic', () => {
+    const text = lint(
+      adr('payments', 'mobile-guest', ADR_BODY, { topics: ['missing'] }, true),
+    );
+    assert.ok(text.includes('[[mobile-guest]] names topic `missing`'));
+  });
+
+  it('flags a draft outside the drafts folder', () => {
+    const text = lint(
+      adr('payments', 'mobile-guest', ADR_BODY, { status: 'draft' }, false),
+    );
+    assert.ok(text.includes('[[mobile-guest]] — draft is outside adrs/drafts/'));
+  });
+
+  it('flags an accepted ADR left in drafts', () => {
+    const text = lint(
+      adr(
+        'payments',
+        'guest-checkout',
+        ACCEPTED_BODY,
+        { status: 'accepted' },
+        true,
+      ),
+    );
+    assert.ok(
+      text.includes(
+        '[[guest-checkout]] — `accepted` ADR is still under adrs/drafts/',
+      ),
+    );
+  });
+
+  it('flags a product that does not match the folder', () => {
+    const text = lint(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY, { product: 'billing' }),
+    );
+    assert.ok(
+      text.includes(
+        '[[guest-checkout]] — product `billing` does not match folder `payments`',
+      ),
+    );
+  });
+
+  it('flags a missing Approval line and an empty Decision', () => {
+    const text = lint(
+      adr('payments', 'guest-checkout', '## Context\n\nBuyers drop off. ([[ENG-1]])\n', {}, true),
+    );
+    assert.ok(text.includes('[[guest-checkout]] — missing Approval'));
+    assert.ok(text.includes('[[guest-checkout]] — empty Decision'));
+    assert.ok(!text.includes('[[guest-checkout]] — empty Context'));
+  });
+
+  it('flags a checked Approval on a draft', () => {
+    const text = lint(
+      adr('payments', 'mobile-guest', ACCEPTED_BODY, {}, true),
+    );
+    assert.ok(text.includes('[[mobile-guest]] — Approval is checked on a draft'));
+  });
+
+  it('flags an accepted ADR with the box unchecked', () => {
+    const text = lint(
+      adr('payments', 'guest-checkout', ADR_BODY, { status: 'accepted' }),
+    );
+    assert.ok(text.includes('[[guest-checkout]] — accepted ADR is not Approved'));
+  });
+
+  it('flags an aging draft and leaves a newer one', () => {
+    const old = isoDay(14);
+    const fresh = isoDay(13);
+    const text = lint(
+      adr('payments', 'old-choice', ADR_BODY, { last_updated: old }, true),
+      adr('payments', 'new-choice', ADR_BODY, { last_updated: fresh }, true),
+    );
+    assert.ok(text.includes(`[[old-choice]] — aging draft (${old})`));
+    assert.ok(!text.includes('[[new-choice]] — aging draft'));
+  });
+
+  it('requires the adr slug to match the filename', () => {
+    const text = lint(
+      adr('payments', 'guest-checkout', ACCEPTED_BODY, { adr: 'other-name' }),
+    );
+    assert.ok(
+      text.includes(
+        '[[guest-checkout]] — adr `other-name` does not match the filename',
+      ),
+    );
+  });
+});
 
 describe('rebuild', () => {
   it('writes every index file', (t) => {

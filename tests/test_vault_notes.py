@@ -99,6 +99,14 @@ class LoadTest(unittest.TestCase):
         paths = [note.path for note in vault_notes.load(vault)]
         self.assertEqual(paths, ["topics/a.md", "sources/linear/B-1.md"])
 
+    def test_load_reads_a_nested_draft_adr(self):
+        vault = Path(tempfile.mkdtemp())
+        path = "adrs/drafts/payments/guest-checkout.md"
+        (vault / path).parent.mkdir(parents=True)
+        (vault / path).write_text("## Decision\n")
+        paths = [note.path for note in vault_notes.load(vault)]
+        self.assertEqual(paths, [path])
+
 
 if __name__ == "__main__":
     unittest.main()

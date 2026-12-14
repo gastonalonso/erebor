@@ -10,13 +10,37 @@ import {
   comparePaths,
   readText,
   setDefault,
+  shown,
   splitLines,
   startsWithSpace,
   str,
   strip,
 } from './python.ts';
 
-export const NOTE_FOLDERS = ['areas', 'topics', 'people', 'sources', 'thoughts'];
+export const NOTE_FOLDERS = [
+  'areas',
+  'topics',
+  'people',
+  'sources',
+  'thoughts',
+  'adrs',
+];
+export const ADR_FOLDER = 'adrs';
+export const NON_DRAFT_STATUSES = [
+  'accepted',
+  'superseded',
+  'deprecated',
+  'rejected',
+];
+export const KNOWN_ADR_STATUSES = [...NON_DRAFT_STATUSES, 'draft'];
+export const APPROVAL_CHECKED = 'checked';
+export const APPROVAL_UNCHECKED = 'unchecked';
+export const APPROVAL_MISSING = 'missing';
+
+export interface AdrPlace {
+  product: string | null;
+  drafts: boolean;
+}
 const NOTE_SUFFIX = '.md';
 const FENCE = '---\n';
 const CLOSING_FENCE = `\n${FENCE}`;
@@ -92,6 +116,50 @@ export function parseFrontmatter(text: string): { meta: Meta; body: string } {
     }
   }
   return { meta, body: text.slice(end + CLOSING_FENCE.length) };
+}
+
+export function adrPlace(path: string): AdrPlace {
+  const parts = path.split('/');
+  const underAdrs = parts[0] === ADR_FOLDER;
+  const drafts = underAdrs && parts[1] === 'drafts';
+  const segments = drafts ? parts.slice(2) : parts.slice(1);
+  const named =
+    segments.length === 2 &&
+    segments[0].length > 0 &&
+    segments[1].endsWith('.md');
+  return {
+    product: underAdrs && named ? segments[0] : null,
+    drafts,
+  };
+}
+
+export function shownProduct(note: Note): string {
+  const place = adrPlace(note.path);
+  return place.product || shown(note.meta.get('product')) || 'unknown';
+}
+
+export function sectionBody(body: string, heading: string): string {
+  const lines: string[] = [];
+  let capture = false;
+  for (const line of splitLines(body)) {
+    const found = HEADING.exec(line);
+    if (found) {
+      if (capture) break;
+      capture = found[1] === heading;
+      continue;
+    }
+    if (capture) lines.push(line);
+  }
+  return strip(lines.join('\n'));
+}
+
+export function approvalState(note: Note): string {
+  for (const bullet of note.sections.get('Approval') ?? []) {
+    const token = bullet.toLowerCase();
+    if (token === '[ ] approved') return APPROVAL_UNCHECKED;
+    if (token === '[x] approved') return APPROVAL_CHECKED;
+  }
+  return APPROVAL_MISSING;
 }
 
 /** Map each `## heading` to its top-level bullets, one line each. */

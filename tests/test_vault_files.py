@@ -8,18 +8,24 @@ TEMPLATE = Path(__file__).resolve().parents[1] / "vault-template"
 
 
 class InitVaultTest(unittest.TestCase):
-    def test_init_refreshes_claude_md_and_leaves_inbox(self):
+    def test_init_refreshes_the_guide_and_leaves_inbox(self):
         vault = Path(tempfile.mkdtemp())
         (vault / ".claude").mkdir()
         (vault / ".claude" / "CLAUDE.md").write_text("outdated rules\n")
+        (vault / "cloth.md").write_text("outdated guide\n")
         (vault / "dashboards").mkdir()
         (vault / "dashboards" / "Thoughts.md").write_text("old dashboard\n")
         (vault / "inbox.md").write_text("my inbox\n")
         vault_files.init_vault(vault, TEMPLATE, [])
-        claude = (vault / ".claude" / "CLAUDE.md").read_text()
+        guide = (vault / "cloth.md").read_text()
+        pointer = (vault / ".claude" / "CLAUDE.md").read_text()
         dashboard = (vault / "dashboards" / "Thoughts.md").read_text()
-        self.assertIn("thoughts/", claude)
-        self.assertNotIn("outdated rules", claude)
+        self.assertIn("adrs/drafts/", guide)
+        self.assertIn("thoughts/", guide)
+        self.assertNotIn("outdated guide", guide)
+        self.assertIn("cloth.md", pointer)
+        self.assertNotIn("thoughts/", pointer)
+        self.assertNotIn("outdated rules", pointer)
         self.assertIn("Updated", dashboard)
         self.assertNotIn("old dashboard", dashboard)
         self.assertEqual((vault / "inbox.md").read_text(), "my inbox\n")

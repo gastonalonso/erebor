@@ -115,4 +115,12 @@ describe('load', () => {
     const paths = vaultNotes.load(vault).map((note) => note.path);
     assert.deepEqual(paths, ['topics/a.md', 'sources/linear/B-1.md']);
   });
+
+  it('reads a nested draft ADR', (t) => {
+    const vault = tempDir(t);
+    const path = 'adrs/drafts/payments/guest-checkout.md';
+    writeFiles(vault, { [path]: '## Decision\n' });
+    const paths = vaultNotes.load(vault).map((note) => note.path);
+    assert.deepEqual(paths, [path]);
+  });
 });

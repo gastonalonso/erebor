@@ -18,11 +18,13 @@ GENERATED = (
 )
 MAP_INTRO = (
     "One line per note. An archived topic is off the dashboard, not out of "
-    "date: what it decided still holds unless struck through."
+    "date: what it decided still holds unless struck through. ADRs are "
+    "grouped by product. Drafts are listed apart and are not binding."
 )
 KNOWLEDGE_INTRO = (
     "Every live statement in the areas and topics, one per line, tagged "
-    "with its kind and its note. Superseded decisions are left out."
+    "with its kind and its note. Superseded decisions are left out. "
+    "Accepted ADRs are listed after them, one per line. Drafts are left out."
 )
 TICKETS_INTRO = (
     "Every ticket and pull request with a note, or that two or more notes "
@@ -66,6 +68,7 @@ class Vault:
         self.topics = [t for t in topics if t.meta.get("status") != DROPPED]
         self.hubs = self.areas + self.topics
         self.thoughts = self._in("thoughts")
+        self.adrs = self._in("adrs")
         self.evidence = {hub.name: self._evidence(hub) for hub in self.hubs}
         self.person_named = self._person_names()
         self.tickets = {
@@ -172,14 +175,18 @@ def _see_also(vault: Vault, hub: Note, shown: list) -> list:
     return [name for name in ranked if scores[name]][:SEE_ALSO_LIMIT]
 
 
+def _agent_uses(vault: Vault, name: str) -> int:
+    return sum(
+        1
+        for source in vault.sources
+        if source.meta.get("source") == AGENT and name in source.links
+    )
+
+
 def _hub_line(vault: Vault, hub: Note) -> str:
     status = hub.meta.get("status")
     partners = _partners(vault, hub)
-    used = sum(
-        1
-        for source in vault.sources
-        if source.meta.get("source") == AGENT and hub.name in source.links
-    )
+    used = _agent_uses(vault, hub.name)
     parts = [
         hub.meta.get("description"),
         _labelled("also", ", ".join(as_list(hub.meta.get("aliases")))),
@@ -231,6 +238,40 @@ def _status_rank(topic: Note) -> tuple:
     return rank, topic.name
 
 
+def _adr_line(vault: Vault, note: Note) -> str:
+    status = note.meta.get("status") or "draft"
+    used = _agent_uses(vault, note.name)
+    parts = [
+        note.meta.get("title") or "",
+        note.meta.get("date") or "",
+        f"used {used}" if used else "",
+        _labelled("topics", links(as_list(note.meta.get("topics")))),
+        _labelled("areas", links(as_list(note.meta.get("areas")))),
+        _labelled("supersedes", links(as_list(note.meta.get("supersedes")))),
+    ]
+    return f"- [[{note.name}]] — {status} — {_joined(parts)}"
+
+
+def _adr_block(title: str, vault: Vault, *, drafts: bool) -> list:
+    grouped = defaultdict(list)
+    for note in vault.adrs:
+        recorded = note.meta.get("status") in vault_notes.NON_DRAFT_STATUSES
+        if recorded == drafts:
+            continue
+        grouped[vault_notes.shown_product(note)].append(note)
+    if not grouped:
+        return []
+    lines = [f"## {title}", ""]
+    for product in sorted(grouped):
+        lines += [f"### {product}", ""]
+        lines += [
+            _adr_line(vault, note)
+            for note in sorted(grouped[product], key=lambda item: item.name)
+        ]
+        lines.append("")
+    return lines
+
+
 def render_map(vault: Vault) -> str:
     topics = sorted(vault.topics, key=_status_rank)
     thoughts = sorted(vault.thoughts, key=_thought_rank)
@@ -240,9 +281,11 @@ def render_map(vault: Vault) -> str:
     ]
     lines = [
         *_section("Areas", [_hub_line(vault, a) for a in vault.areas]),
+        *_adr_block("ADRs", vault, drafts=False),
         *_section("Topics", [_hub_line(vault, t) for t in topics]),
         *_section("People", [_person_line(vault, p) for p in vault.people]),
         *_section("Thoughts", [_thought_line(t) for t in thoughts]),
+        *_adr_block("Drafts", vault, drafts=True),
         *_section("Dropped topics", dropped),
     ]
     return _page("Vault map", MAP_INTRO, lines)
@@ -260,10 +303,23 @@ def _statements(vault: Vault, heading: str) -> list:
     return lines
 
 
+def _accepted_adrs(vault: Vault) -> list:
+    accepted = [
+        note for note in vault.adrs if note.meta.get("status") == "accepted"
+    ]
+    accepted.sort(key=lambda note: (vault_notes.shown_product(note), note.name))
+    return [
+        f"- [[{note.name}]] · {vault_notes.shown_product(note)} · "
+        f"{note.meta.get('title') or note.name}"
+        for note in accepted
+    ]
+
+
 def render_knowledge(vault: Vault) -> str:
     lines = []
     for heading in KINDS:
         lines += _section(heading, _statements(vault, heading))
+    lines += _section("ADRs", _accepted_adrs(vault))
     return _page("Live knowledge", KNOWLEDGE_INTRO, lines)
 
 

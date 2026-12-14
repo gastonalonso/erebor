@@ -3,8 +3,19 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import date, datetime
 
-from vault_notes import as_list
+from vault_notes import (
+    APPROVAL_CHECKED,
+    APPROVAL_MISSING,
+    APPROVAL_UNCHECKED,
+    KNOWN_ADR_STATUSES,
+    NON_DRAFT_STATUSES,
+    adr_place,
+    approval_state,
+    as_list,
+    section_body,
+)
 
 INTRO = (
     "What needs tidying. The upkeep pass works through some of it after "
@@ -21,6 +32,7 @@ ARCHIVED = "archived"
 # How many notes a name or ticket shows up in before it earns its own note.
 RECURRING = 3
 TEASER_LENGTH = 100
+DRAFT_STALE_DAYS = 14
 
 
 def _links(names) -> str:
@@ -70,7 +82,7 @@ def _missing_slugs(vault) -> list:
         "areas": {area.name for area in vault.areas},
     }
     lines = []
-    for note in vault.sources + vault.topics + vault.thoughts:
+    for note in vault.sources + vault.topics + vault.thoughts + vault.adrs:
         for field, names in known.items():
             missing = set(as_list(note.meta.get(field))) - names
             kind = field.removesuffix("s")
@@ -124,6 +136,71 @@ def _uncited(vault) -> list:
     return lines
 
 
+def _draft_is_old(note, today: date) -> bool:
+    raw = str(note.meta.get("last_updated") or note.meta.get("date") or "")
+    try:
+        decided = datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        return True
+    return (today - decided).days >= DRAFT_STALE_DAYS
+
+
+def _adr_issues(vault) -> list:
+    today = date.today()
+    lines = []
+    for note in sorted(vault.adrs, key=lambda item: item.name):
+        place = adr_place(note.path)
+        status = str(note.meta.get("status") or "")
+        meta_product = str(note.meta.get("product") or "")
+        slug = str(note.meta.get("adr") or "")
+        if status not in KNOWN_ADR_STATUSES:
+            label = f"`{status}`" if status else "missing"
+            lines.append(
+                f"- [[{note.name}]] — status {label} is not a known ADR status"
+            )
+        if place.product is None:
+            lines.append(
+                f"- [[{note.name}]] — path is not adrs/<product>/ or "
+                "adrs/drafts/<product>/"
+            )
+        elif meta_product != place.product:
+            label = f"`{meta_product}`" if meta_product else "missing"
+            lines.append(
+                f"- [[{note.name}]] — product {label} does not match "
+                f"folder `{place.product}`"
+            )
+        if status == "draft" and not place.drafts:
+            lines.append(f"- [[{note.name}]] — draft is outside adrs/drafts/")
+        if status in NON_DRAFT_STATUSES and place.drafts:
+            lines.append(
+                f"- [[{note.name}]] — `{status}` ADR is still under "
+                "adrs/drafts/"
+            )
+        approval = approval_state(note)
+        if approval == APPROVAL_MISSING:
+            lines.append(f"- [[{note.name}]] — missing Approval")
+        elif status == "draft" and approval == APPROVAL_CHECKED:
+            lines.append(f"- [[{note.name}]] — Approval is checked on a draft")
+        elif status == "accepted" and approval == APPROVAL_UNCHECKED:
+            lines.append(f"- [[{note.name}]] — accepted ADR is not Approved")
+        for heading in ("Context", "Decision"):
+            if not section_body(note.body, heading):
+                lines.append(f"- [[{note.name}]] — empty {heading}")
+        if status == "draft" and _draft_is_old(note, today):
+            when = (
+                note.meta.get("last_updated")
+                or note.meta.get("date")
+                or "undated"
+            )
+            lines.append(f"- [[{note.name}]] — aging draft ({when})")
+        if slug != note.name:
+            label = f"`{slug}`" if slug else "missing"
+            lines.append(
+                f"- [[{note.name}]] — adr {label} does not match the filename"
+            )
+    return lines
+
+
 def _unnoted_tickets(vault) -> list:
     counts = {
         key: len(notes)
@@ -170,6 +247,15 @@ CHECKS = (
         "Mentioned without a note",
         f"Tickets and pull requests that {RECURRING} or more notes mention.",
         _unnoted_tickets,
+    ),
+    (
+        "ADRs",
+        (
+            "Drafts in the wrong place, a product that does not match its "
+            "folder, a missing Approval line, an empty Context or Decision, "
+            f"or a draft older than {DRAFT_STALE_DAYS} days."
+        ),
+        _adr_issues,
     ),
 )
 
