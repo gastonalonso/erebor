@@ -29,3 +29,4 @@ class InitVaultTest(unittest.TestCase):
         self.assertIn("Updated", dashboard)
         self.assertNotIn("old dashboard", dashboard)
         self.assertEqual((vault / "inbox.md").read_text(), "my inbox\n")
+        self.assertFalse((vault / "agent-inbox.md").exists())
