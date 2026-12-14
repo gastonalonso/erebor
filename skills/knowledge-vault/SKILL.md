@@ -20,7 +20,7 @@ how a system, product area or process works now. Topic notes track each
 project's decisions, constraints and open questions. ADR notes record lasting
 decisions for a product. People notes say who owns and decides what. Source
 notes hold one meeting, ticket, PR or Slack thread each. The guide is
-`cloth.md` at the vault root. Headless ingest runs build the vault, so treat
+`.claude/CLAUDE.md`. Headless ingest runs build the vault, so treat
 it as a summary with citations, not as the record itself. If the folder
 doesn't exist, say so and carry on without it.
 
