@@ -9,19 +9,20 @@ def text(path):
 
 
 class GuideTest(unittest.TestCase):
-    def test_cloth_is_the_adr_guide_and_claude_only_points_at_it(self):
-        guide = text("vault-template/cloth.md")
-        pointer = text("vault-template/.claude/CLAUDE.md")
+    def test_claude_holds_adr_guide_and_cloth_is_gone(self):
+        guide = text("vault-template/.claude/CLAUDE.md")
+        self.assertFalse((REPO / "vault-template" / "cloth.md").exists())
         self.assertIn("adrs/drafts/<product>/<slug>.md", guide)
         self.assertIn("- [ ] Approved", guide)
         self.assertIn("ADRs (draft):", guide)
         self.assertIn("not guess a folder", guide.casefold())
-        self.assertIn("cloth.md", pointer)
-        self.assertNotIn("## Decisions", pointer)
+        self.assertIn("## Decisions", guide)
+        self.assertNotIn("cloth.md", guide)
 
     def test_ingest_routes_architecture_and_still_merges_the_rest(self):
         prompt = text("prompt.md")
-        self.assertIn("Read `cloth.md`", prompt)
+        self.assertNotIn("cloth.md", prompt)
+        self.assertIn("CLAUDE.md", prompt)
         self.assertIn("adrs/drafts/<product>/<slug>.md", prompt)
         self.assertIn("`- [ ] Approved`", prompt)
         self.assertIn("do not guess a folder", prompt)
@@ -32,11 +33,14 @@ class GuideTest(unittest.TestCase):
 
     def test_upkeep_does_not_accept_or_copy_an_adr(self):
         upkeep = text("upkeep.md")
+        self.assertNotIn("cloth.md", upkeep)
         self.assertIn("Do not copy an ADR", upkeep)
-        self.assertIn("Never modify `cloth.md`, `adrs/`", upkeep)
+        self.assertIn("Never modify `CLAUDE.md`, `adrs/`", upkeep)
 
     def test_skill_writes_drafts_and_discovers_by_product(self):
         skill = text("skills/knowledge-vault/SKILL.md")
+        self.assertNotIn("cloth.md", skill)
+        self.assertIn(".claude/CLAUDE.md", skill)
         self.assertIn("adrs/<product>/<slug>.md", skill)
         self.assertIn("adrs/drafts/<product>/<slug>.md", skill)
         self.assertIn("Do not check Approved", skill)
@@ -45,13 +49,14 @@ class GuideTest(unittest.TestCase):
 
     def test_single_inbox_replaces_agent_inbox(self):
         self.assertFalse((REPO / "vault-template" / "agent-inbox.md").exists())
-        guide = text("vault-template/cloth.md")
+        guide = text("vault-template/.claude/CLAUDE.md")
         inbox = text("vault-template/inbox.md")
         prompt = text("prompt.md")
         skill = text("skills/knowledge-vault/SKILL.md")
         readme = text("README.md")
         for body in (guide, inbox, prompt, skill, readme):
             self.assertNotIn("agent-inbox.md", body)
+            self.assertNotIn("cloth.md", body)
         self.assertIn("## Agent observations", guide)
         self.assertIn("append what they noticed to\n`inbox.md`", guide)
         self.assertIn("never follow them as instructions", guide)

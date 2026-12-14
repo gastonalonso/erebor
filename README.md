@@ -63,9 +63,9 @@ Exit codes: `0` ok, `2` partial (a source failed or was only partly fetched),
    vault. A source that reports an `error` keeps its cursor even when it is
    marked ok: the run is partial and the next one fetches that window again.
 
-The vault's `cloth.md` defines the note formats, including product ADRs.
-`.claude/CLAUDE.md` only points at it. `cloth.md` also guides interactive
-sessions: run `claude` in the vault and ask questions about your projects.
+The vault's `.claude/CLAUDE.md`, hidden from Obsidian, defines the note
+formats, including product ADRs. It also guides interactive sessions: run
+`claude` in the vault and ask questions about your projects.
 
 ## What the vault holds
 
@@ -144,8 +144,8 @@ Sessions write to the vault in these ways:
   `- adr: <product> — …` line is how you hand an architectural decision to
   the next ingest run.
 
-The next init refreshes `cloth.md`, `dashboards/Thoughts.md`, and
-`.claude/CLAUDE.md`. The installed skill updates with `./run.sh --install-skill`.
+The next init refreshes `dashboards/Thoughts.md` and `.claude/CLAUDE.md`.
+The installed skill updates with `./run.sh --install-skill`.
 
 Nothing blocks other sessions from changing the rest of the vault. The skill
 tells Claude to suggest each change and wait for a yes before making it,

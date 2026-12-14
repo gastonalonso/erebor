@@ -1,6 +1,6 @@
 # Vault upkeep @@RUN_ID@@
 
-You are running unattended: nobody can answer questions, so make reasonable calls and record anything uncertain in the run log. Your working directory is the Obsidian vault at `@@VAULT@@`. Read `cloth.md` at the vault root and follow it exactly. It defines every note format. Today's local date is @@TODAY@@.
+You are running unattended: nobody can answer questions, so make reasonable calls and record anything uncertain in the run log. Your working directory is the Obsidian vault at `@@VAULT@@`. Its `CLAUDE.md` (already loaded) defines every note format; follow it exactly. Today's local date is @@TODAY@@.
 
 Create files with Write (it creates missing folders) and change them with Edit, one file at a time. There is no shell.
 
@@ -8,7 +8,7 @@ This pass fetches nothing. Its whole job is to keep what the vault already holds
 
 ## The job
 
-1. **Promote.** Follow "Promoting to areas" in `cloth.md` for each of these topics, in this order. Finish one, including its `promoted:` date, before you start the next:
+1. **Promote.** Follow "Promoting to areas" in `CLAUDE.md` for each of these topics, in this order. Finish one, including its `promoted:` date, before you start the next:
 
 @@TOPICS@@
 
@@ -19,12 +19,12 @@ This pass fetches nothing. Its whole job is to keep what the vault already holds
    - **Broken links.** Repoint each one whose target is clear.
 
    Leave the other sections; you can't rename or delete files.
-3. **Log.** Add a `- Promoted:` line and a `- Tidied:` line to the `## Run @@RUN_ID@@` section of `runs/@@TODAY@@.md`, following the run-log format in `cloth.md`. Create the file or the section if it isn't there.
+3. **Log.** Add a `- Promoted:` line and a `- Tidied:` line to the `## Run @@RUN_ID@@` section of `runs/@@TODAY@@.md`, following the run-log format in `CLAUDE.md`. Create the file or the section if it isn't there.
 
 ## Rules
 
 - **Never invent anything.** Every bullet you add to an area or people note must link to the source note that supports it. Read the source note when a topic's bullet is too thin to stand on its own.
 - **Never write code into notes.** No `dataviewjs` blocks and no inline `$=` queries: Obsidian runs them as code.
-- **Only touch your own files.** Write only under `areas/`, `people/`, `topics/` and `runs/`, and to the `topics:` and `areas:` lines of notes under `sources/`. Never modify `cloth.md`, `adrs/`, `dashboards/`, `index/`, `.obsidian/`, `inbox.md`, or anything else. The index is rebuilt from your notes after the pass.
+- **Only touch your own files.** Write only under `areas/`, `people/`, `topics/` and `runs/`, and to the `topics:` and `areas:` lines of notes under `sources/`. Never modify `CLAUDE.md`, `adrs/`, `dashboards/`, `index/`, `.obsidian/`, `inbox.md`, or anything else. The index is rebuilt from your notes after the pass.
 
 End with a one-line summary as your final reply.
