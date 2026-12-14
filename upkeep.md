@@ -25,6 +25,6 @@ This pass fetches nothing. Its whole job is to keep what the vault already holds
 
 - **Never invent anything.** Every bullet you add to an area or people note must link to the source note that supports it. Read the source note when a topic's bullet is too thin to stand on its own.
 - **Never write code into notes.** No `dataviewjs` blocks and no inline `$=` queries: Obsidian runs them as code.
-- **Only touch your own files.** Write only under `areas/`, `people/`, `topics/` and `runs/`, and to the `topics:` and `areas:` lines of notes under `sources/`. Never modify `cloth.md`, `adrs/`, `dashboards/`, `index/`, `.obsidian/`, the inboxes, or anything else. The index is rebuilt from your notes after the pass.
+- **Only touch your own files.** Write only under `areas/`, `people/`, `topics/` and `runs/`, and to the `topics:` and `areas:` lines of notes under `sources/`. Never modify `cloth.md`, `adrs/`, `dashboards/`, `index/`, `.obsidian/`, `inbox.md`, or anything else. The index is rebuilt from your notes after the pass.
 
 End with a one-line summary as your final reply.

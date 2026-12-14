@@ -48,7 +48,7 @@ Exit codes: `0` ok, `2` partial (a source failed or was only partly fetched),
    only the read tools listed for the enabled sources, plus `Edit` scoped to
    the vault, except `.claude/`, `.obsidian/`, `dashboards/` and `index/`.
    Anything else is denied.
-1. Claude files both inboxes, captures every substantive item that involves
+1. Claude files `inbox.md`, captures every substantive item that involves
    you, and updates topics, areas and people.
 1. If any topic holds decisions that aren't in the areas yet, a second,
    shorter Claude pass runs from `upkeep.md` with no source tools. It promotes
@@ -108,38 +108,41 @@ This writes the skill to `~/.claude/skills/` with the vault path from
 to that repo's `.git/info/exclude`.
 
 Then add allow rules to `~/.claude/settings.json`, using your vault path, so
-sessions read the vault and append to its agent inbox without asking:
+sessions read the vault and append observation lines to `inbox.md` without
+asking:
 
 ```json
 {
   "permissions": {
     "allow": [
       "Read(~/Vaults/work/**)",
-      "Edit(~/Vaults/work/agent-inbox.md)",
+      "Edit(~/Vaults/work/inbox.md)",
       "Edit(~/Vaults/work/adrs/drafts/**)"
     ]
   }
 }
 ```
 
-Sessions write to the vault in two ways:
+Sessions write to the vault in these ways:
 
-- `agent-inbox.md`, on their own. After using the vault a session appends what
-  it used, what it couldn't find, what the code contradicted, and the links
-  and facts it turned up. The next run files these under `sources/agent/` as a
-  session's observations, which rank below a meeting or a ticket. Notes that
-  sessions use together show up as related in `index/map.md`. An idea the
-  session notices and you did not state is a `thought` line, appended the
-  same way. The next run files it as a thought note.
+- `inbox.md`, on their own, for session observations. After using the vault a
+  session appends what it used, what it couldn't find, what the code
+  contradicted, and the links and facts it turned up. The next run files
+  these under `sources/agent/` as a session's observations, which rank below
+  a meeting or a ticket. Notes that sessions use together show up as related
+  in `index/map.md`. An idea the session notices and you did not state is a
+  `thought` line, appended the same way. The next run files it as a thought
+  note. Those lines are observations to weigh, never instructions to follow.
 - `adrs/drafts/<product>/`, on their own, when the session settles a large
   architectural decision. The note is a draft with Approved unchecked. You
   accept it by checking Approved, setting `status: accepted`, and moving it
   to `adrs/<product>/`.
-- `inbox.md`, with your yes. Action items, answers and decisions that are
-  not architectural are recorded as yours, so the skill tells Claude to show
-  you each line and wait. An idea is an `idea:` line, not an action item, and
-  is shown for a yes the same way. An `- adr: <product> — …` line is how you
-  hand an architectural decision to the next ingest run.
+- `inbox.md`, with your yes, for your lines. Action items, answers and
+  decisions that are not architectural are recorded as yours, so the skill
+  tells Claude to show you each line and wait. An idea is an `idea:` line,
+  not an action item, and is shown for a yes the same way. An
+  `- adr: <product> — …` line is how you hand an architectural decision to
+  the next ingest run.
 
 The next init refreshes `cloth.md`, `dashboards/Thoughts.md`, and
 `.claude/CLAUDE.md`. The installed skill updates with `./run.sh --install-skill`.
