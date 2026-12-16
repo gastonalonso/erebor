@@ -183,7 +183,9 @@ note, and an idea as a thought note.
 1. Show the user the exact lines and why each belongs, and wait for a yes.
    Then append them in one edit. If they decline, drop it.
 1. Action items are `- [ ] Owner — what`, without an owner for the user's
-   own. Notes are plain bullets, `- [[topic-slug]] — what`. An idea is
+   own. When the deadline is known, append `(due YYYY-MM-DD)` after the ask
+   (local date only; resolve “next Tuesday” and similar before writing). Notes
+   are plain bullets, `- [[topic-slug]] — what`. An idea is
    `- idea: the thought`, or `- idea: [[topic-or-area]] — the thought`. An
    idea is not an action item. Show it for a yes, the same as an action item.
    Put the evidence in the line: a ticket ID, PR, URL, or "decided in a Claude

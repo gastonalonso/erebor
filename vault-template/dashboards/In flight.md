@@ -54,7 +54,8 @@ dv.table(
 ## Action items
 
 Mine only. Tick these off here or in the topic note; other people's items stay
-in the notes for context.
+in the notes for context. Items with `(due YYYY-MM-DD)` also appear on [[Due]],
+grouped by how soon they fall.
 
 ```dataview
 TASK

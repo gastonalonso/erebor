@@ -90,7 +90,7 @@ Two to five sentences: what this was and why it matters.
 
 ## Action items
 
-- [ ] Owner — what (due date if stated)
+- [ ] Owner — what (due YYYY-MM-DD)
 
 ## Updates
 
@@ -111,15 +111,27 @@ Rules:
 - Action items start with their owner: `- [ ] Owner — what`. Mine always start
   exactly `Gaston — `, including ones I share with others, because the
   dashboard shows only those. Other people's items are kept as context.
+- When the evidence gives a deadline, append exactly `(due YYYY-MM-DD)` after
+  the ask and before any `[[source]]` links or `— status` / `— done` suffix.
+  One marker per item. Never write `by Friday`, `Due: 11/6`, or a bare date in
+  parentheses. Omit the marker when the date is unclear; do not invent one from
+  tone (“ASAP”, “urgent”). Resolve relative phrases (“next Tuesday”, “by
+  Friday”) against the run’s local today, or the meeting/email day when the
+  phrase is clearly about that day. “Next Tuesday” (or any “next” + weekday)
+  is that weekday in the following week. A bare weekday means the next
+  occurrence **after** the anchor day; if that weekday **is** the anchor day,
+  use next week’s, not today. “Next week” with no weekday is too wide: omit
+  the marker.
 - The dashboard reads action items only from topic notes. So every open action
   item in a source note that has topics, mine or anyone's, must also appear
   under `## Action items` in at least one of those topics, linking back to the
-  source note.
+  source note. Copy the `(due …)` marker with the item. Dated items also show
+  on `dashboards/Due.md`.
 - When an action item is ticked in a topic note, tick the same item in the
   source notes it links to, and the other way round.
 - Action items from `sources/manual/` are mine, typed by hand or approved
-  from a Claude session. Add links, a status or a tick to them, but never
-  reword or remove them.
+  from a Claude session. Add links, a status, a tick, or a missing `(due …)`
+  when the line’s prose has a clear date, but never reword or remove them.
 - Slack DMs get one note per conversation per day. Their action items record
   asks and promises in both directions.
 - Quote sparingly and only where wording matters. Summaries can lose
