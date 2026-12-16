@@ -144,8 +144,8 @@ Sessions write to the vault in these ways:
   `- adr: <product> — …` line is how you hand an architectural decision to
   the next ingest run.
 
-The next init refreshes `dashboards/Thoughts.md` and `.claude/CLAUDE.md`.
-The installed skill updates with `./run.sh --install-skill`.
+The next init refreshes `dashboards/Thoughts.md`, `dashboards/Due.md`, and
+`.claude/CLAUDE.md`. The installed skill updates with `./run.sh --install-skill`.
 
 Nothing blocks other sessions from changing the rest of the vault. The skill
 tells Claude to suggest each change and wait for a yes before making it,
