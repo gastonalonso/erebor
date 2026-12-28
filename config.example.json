@@ -9,6 +9,10 @@
     "Interviews and candidate discussions",
     "Personal or medical matters"
   ],
+  "aven": {
+    "enabled": false,
+    "project": "work"
+  },
   "seed_topics": [],
   "sources": {
     "fellow": {

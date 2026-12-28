@@ -21,6 +21,7 @@ import { readJson } from './vault-files.ts';
 
 const HOME_PREFIX = /^~(?=$|\/)/;
 const VAULT_RULES = '.claude/CLAUDE.md';
+export const AVEN_OFF = 'Off.';
 
 /** Where the prompts and source catalog live, and the user's config. */
 export interface Setup {
@@ -90,6 +91,7 @@ export function planRun(
   setup: Setup,
   options: RunOptions = {},
   now = new Date(),
+  tasks = AVEN_OFF,
 ): Plan {
   const { repoDir, config } = setup;
   const paths = statePaths(config.vault);
@@ -112,6 +114,7 @@ export function planRun(
     VAULT: config.vault,
     NOW: toIso(now),
     RESULT_FILE: paths.result,
+    TASKS: tasks,
     TODAY: localDate(now),
     SOURCES: renderSources(planned, catalog),
     EXCLUSIONS: exclusions.join('\n') || 'None.',

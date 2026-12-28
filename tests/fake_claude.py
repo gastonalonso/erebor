@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stand-in for `claude -p`. FAKE_CLAUDE_MODE: ok, partial, caveat, silent,
-script or upkeep-fails."""
+script, aven or upkeep-fails."""
 
 import json
 import os
@@ -17,9 +17,7 @@ if prompt.startswith("# Vault upkeep"):
     Path("areas/from-upkeep.md").write_text("---\ndescription: Upkeep\n---\n")
     print(json.dumps({"type": "result", "total_cost_usd": 0.02}))
     sys.exit(0)
-run_id = re.search(
-    r"^# Erebor ingest run (\S+)", prompt, re.MULTILINE
-).group(1)
+run_id = re.search(r"^# Erebor ingest run (\S+)", prompt, re.MULTILINE).group(1)
 result_file = re.search(r"Write the result file `([^`]+)`", prompt).group(1)
 sources = re.findall(r"^### (\w+)$", prompt, re.MULTILINE)
 
@@ -51,9 +49,18 @@ if mode != "silent":
         reported[sources[-1]] = {"ok": False, "error": "not authenticated"}
     if mode == "caveat":
         reported[sources[-1]] = {"ok": True, "error": "two repos not read"}
+    proposals = {}
+    if mode == "aven":
+        open_task = re.search(r"^- `([^`]+)`", prompt, re.MULTILINE)
+        source = "2026-11-02-eng-sync"
+        proposals["tasks"] = [{"title": "Send Sam the link", "source": source}]
+        proposals["task_notes"] = [
+            {"ref": open_task[1], "source": source, "text": "PR merged."}
+        ]
     Path(result_file).write_text(
         json.dumps(
             {
+                **proposals,
                 "runId": run_id,
                 "sources": reported,
                 "summary": f"Fake run.{saw_index}",

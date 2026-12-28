@@ -9,7 +9,27 @@ export interface Config {
   initial_lookback_days?: number;
   max_lookback_days?: number;
   exclusions?: string[];
+  aven?: AvenOptions;
   sources: Record<string, SourceOptions>;
+}
+
+/** How to reach Aven; `aven_link.py` reads the rest of these. */
+export interface AvenOptions {
+  enabled?: boolean;
+  project?: string;
+  workspace?: string;
+  bin?: string;
+  db?: string;
+}
+
+/** What `aven_link.py write` did with the run's proposals. */
+export interface AvenReport {
+  added: { ref: string; title: string }[];
+  noted: { ref: string; text: string }[];
+  duplicates: number;
+  rejected: string[];
+  errors: string[];
+  pending: number;
 }
 
 /** The lookback settings of a config, plus a one-off override. */
@@ -38,6 +58,8 @@ export interface RunResult {
   topics_updated?: string[];
   topics_proposed?: string[];
   areas_updated?: string[];
+  tasks?: unknown[];
+  task_notes?: unknown[];
   summary?: string;
 }
 
@@ -90,5 +112,6 @@ export interface Summary {
   permissionDenials: number;
   upkeep?: { topics: string[]; ok: boolean };
   scriptsNeutralized?: string[];
+  aven?: AvenReport;
   lintEntries?: number;
 }

@@ -10,6 +10,7 @@ import {
 import { basename, delimiter, join } from 'node:path';
 import { type TestContext, describe, it } from 'node:test';
 
+import { writeTasks } from '../src/aven.ts';
 import { UsageError } from '../src/core.ts';
 import { ingest, upkeepOnly } from '../src/ingest.ts';
 import { claudeCommand, loadSetup } from '../src/plan.ts';
@@ -17,9 +18,11 @@ import { findClaude } from '../src/runner.ts';
 import { LockedError, git } from '../src/vault-files.ts';
 import {
   REPO,
+  connectAven,
   fakeClaudeMode,
   holdLock,
   readState,
+  runScript,
   scaffold,
   tempDir,
   writeFiles,
@@ -163,6 +166,61 @@ describe('an ingest run', () => {
   it('reports how much there is to tidy', async (t) => {
     const { setup } = scaffold(t);
     assert.ok((await ingest(setup)).lintEntries > 0);
+  });
+});
+
+describe('a run linked to Aven', () => {
+  function linked(t: TestContext, mode = 'aven') {
+    const scaffolded = scaffold(t);
+    const db = connectAven(scaffolded);
+    fakeClaudeMode(t, mode);
+    return { ...scaffolded, db };
+  }
+
+  it('shows Claude the open tasks', async (t) => {
+    const { setup, state } = linked(t);
+    const { runId } = await ingest(setup);
+    const prompt = join(state, 'logs', `${runId}.prompt.md`);
+    assert.match(readFileSync(prompt, 'utf8'), /Fix the login page/);
+  });
+
+  it('adds the proposed task and note', async (t) => {
+    const { setup, db } = linked(t);
+    await ingest(setup);
+    const { tasks, notes } = JSON.parse(readFileSync(db, 'utf8'));
+    assert.deepEqual(
+      tasks.map((task: { title: string }) => task.title),
+      ['Fix the login page', 'Send Sam the link'],
+    );
+    assert.match(notes[0].body, /^PR merged\./);
+  });
+
+  it('repeats nothing the script already added', async (t) => {
+    const { setup, configFile } = linked(t);
+    runScript(configFile);
+    const { aven } = await ingest(setup);
+    assert.deepEqual([aven?.added, aven?.duplicates], [[], 2]);
+  });
+
+  it('is partial when Aven refuses a task', async (t) => {
+    const { setup, db } = linked(t);
+    writeFileSync(`${db}.fail-add`, '');
+    const { status, aven } = await ingest(setup);
+    assert.deepEqual([status, aven?.pending], ['partial', 1]);
+  });
+
+  it('writes nothing after a run without a result', async (t) => {
+    const { setup, db } = linked(t, 'silent');
+    const before = readFileSync(db, 'utf8');
+    await ingest(setup);
+    assert.equal(readFileSync(db, 'utf8'), before);
+  });
+
+  it('keeps the run when the script breaks at the end', async (t) => {
+    const { setup } = linked(t);
+    const broken = { ...setup, repoDir: join(tempDir(t), 'gone') };
+    const report = await writeTasks(broken, { tasks: [{}] });
+    assert.equal(report?.pending, 1);
   });
 });
 

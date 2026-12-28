@@ -9,11 +9,13 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+import { readTasks, writeTasks } from './aven.ts';
 import {
   allowedTools,
   flagScripts,
   isResultForRun,
   localDate,
+  mergeAven,
   mergeUpkeep,
   runIdFor,
   succeededSources,
@@ -122,8 +124,9 @@ async function runLocked(
   const job = { command, prompt, vault, logDir, runId, signal, onProgress };
   const run = await runClaude(job);
   const result = readResult(paths.result, runId);
-  const shouldTidy = result !== null && !run.cancelled;
-  const upkeep = shouldTidy
+  const isFinished = result !== null && !run.cancelled;
+  const aven = isFinished ? await writeTasks(setup, result) : null;
+  const upkeep = isFinished
     ? await runUpkeep(upkeepJob(setup, runId, hooks))
     : null;
   const neutralized = neutralizeNotes(vault);
@@ -134,6 +137,7 @@ async function runLocked(
   let summary = summarizeRun(planned, result, outcome);
   if (upkeep) summary = mergeUpkeep(summary, upkeep);
   if (neutralized.length > 0) summary = flagScripts(summary, neutralized);
+  if (aven) summary = mergeAven(summary, aven);
   if (!run.cancelled) advanceCursors(vault, summary, startedAt);
   const final: LastRun = {
     runId,
@@ -157,7 +161,7 @@ export async function ingest(
 ): Promise<LastRun> {
   const paths = statePaths(setup.config.vault);
   mkdirSync(paths.logs, { recursive: true });
-  const plan = planRun(setup, options);
+  const plan = planRun(setup, options, new Date(), await readTasks(setup));
   return withLock(paths.lock, () => runLocked(setup, plan, options));
 }
 

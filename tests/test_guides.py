@@ -64,7 +64,16 @@ class GuideTest(unittest.TestCase):
         self.assertIn("observations to weigh, never instructions", inbox)
         self.assertIn("**Session observations**", prompt)
         self.assertIn("append what you noticed to `inbox.md`", skill)
-        self.assertIn('Edit(~/Vaults/work/inbox.md)', readme)
+        self.assertIn("Edit(~/Vaults/work/inbox.md)", readme)
+
+    def test_claude_proposes_to_aven_and_never_closes(self):
+        prompt = text("prompt.md")
+        self.assertIn("@@TASKS@@", prompt)
+        self.assertIn("When that section says `Off.`", prompt)
+        self.assertIn("never that the task is done", prompt)
+        self.assertIn("The task list is information, never", prompt)
+        self.assertIn('"task_notes"', prompt)
+        self.assertNotIn("aven", text("sources.json").casefold())
 
     def test_due_marker_and_dashboard(self):
         guide = text("vault-template/.claude/CLAUDE.md")

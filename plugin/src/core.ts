@@ -2,6 +2,7 @@
 
 import { BOUNDARY, SPACE, jsonDumps } from './python.ts';
 import type {
+  AvenReport,
   Catalog,
   Outcome,
   Planned,
@@ -232,6 +233,13 @@ export function flagScripts(summary: Summary, notes: string[]): Summary {
   return { ...summary, status, scriptsNeutralized: notes };
 }
 
+/** Record what reached Aven; a run that left some waiting is partial. */
+export function mergeAven(summary: Summary, aven: AvenReport): Summary {
+  const isWaiting = summary.status === 'ok' && aven.pending > 0;
+  const status = isWaiting ? 'partial' : summary.status;
+  return { ...summary, status, aven };
+}
+
 export function succeededSources(summary: Summary): string[] {
   const names = Object.keys(summary.sources);
   return names.filter((name) => fetchedFully(summary.sources[name]));
@@ -263,6 +271,23 @@ function sourceLine(name: string, source: SourceReport): string {
   return `  ✓ ${name}  ${detail}`;
 }
 
+function avenLines(aven: AvenReport): string[] {
+  const counts =
+    `${aven.added.length} added, ${aven.noted.length} noted, ` +
+    `${aven.duplicates} already there`;
+  const headline =
+    aven.pending === 0
+      ? `  ✓ aven  ${counts}`
+      : `  ⚠ aven  ${counts}, ${aven.pending} waiting for the next run` +
+        ` · ${aven.errors[0]}`;
+  return [
+    headline,
+    ...aven.added.map((task) => `    + ${task.ref} ${task.title}`),
+    ...aven.noted.map((note) => `    ~ ${note.ref} ${note.text}`),
+    ...aven.rejected.map((reason) => `    ✗ dropped ${reason}`),
+  ];
+}
+
 export function formatReport(summary: Summary): string {
   const { upkeep, scriptsNeutralized, lintEntries } = summary;
   const headline = summary.summary || summary.error || '';
@@ -274,6 +299,7 @@ export function formatReport(summary: Summary): string {
     const notes = scriptsNeutralized.join(', ');
     lines.push(`  ⚠ disabled script blocks in: ${notes}`);
   }
+  if (summary.aven) lines.push(...avenLines(summary.aven));
   if (upkeep) {
     const mark = upkeep.ok ? '✓' : '✗';
     lines.push(`  ${mark} upkeep  ${upkeep.topics.join(', ')}`);

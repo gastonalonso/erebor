@@ -10,6 +10,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import aven_link
 import cli
 import core
 import runner
@@ -156,6 +157,7 @@ def ingest(args, config) -> int:
             "VAULT": str(vault),
             "NOW": started_at,
             "RESULT_FILE": str(result_file),
+            "TASKS": aven_link.prompt_section(config),
         },
         config.get("exclusions", []),
     )
@@ -191,6 +193,9 @@ def ingest(args, config) -> int:
         result = read_json(result_file)
         if not core.is_result_for_run(result, run_id):
             result = None
+        aven = None
+        if result is not None and not run["cancelled"]:
+            aven = aven_link.write(config, result)
         upkeep_run = None
         if result is not None and not run["cancelled"]:
             upkeep_run = upkeep.run(
@@ -214,6 +219,8 @@ def ingest(args, config) -> int:
             summary = core.merge_upkeep(summary, upkeep_run)
         if neutralized:
             summary = core.flag_scripts(summary, neutralized)
+        if aven:
+            summary = core.merge_aven(summary, aven)
         if not run["cancelled"]:
             cursors.update(
                 {name: started_at for name in core.succeeded_sources(summary)}

@@ -196,6 +196,13 @@ def flag_scripts(summary, notes) -> dict:
     return {**summary, "status": status, "scriptsNeutralized": notes}
 
 
+def merge_aven(summary, aven) -> dict:
+    """Record what reached Aven; a run that left some waiting is partial."""
+    waits = summary["status"] == "ok" and aven["pending"]
+    status = "partial" if waits else summary["status"]
+    return {**summary, "status": status, "aven": aven}
+
+
 def succeeded_sources(summary) -> list:
     return [
         name
@@ -217,6 +224,24 @@ def _source_line(name, source) -> str:
     return f"  ✓ {name}  {detail}"
 
 
+def _aven_lines(aven) -> list:
+    counts = (
+        f"{len(aven['added'])} added, {len(aven['noted'])} noted, "
+        f"{aven['duplicates']} already there"
+    )
+    headline = f"  ✓ aven  {counts}"
+    if aven["pending"]:
+        headline = (
+            f"  ⚠ aven  {counts}, {aven['pending']} waiting for the next run"
+            f" · {aven['errors'][0]}"
+        )
+    lines = [headline]
+    lines += [f"    + {task['ref']} {task['title']}" for task in aven["added"]]
+    lines += [f"    ~ {note['ref']} {note['text']}" for note in aven["noted"]]
+    lines += [f"    ✗ dropped {reason}" for reason in aven["rejected"]]
+    return lines
+
+
 def format_report(summary) -> str:
     headline = summary.get("summary") or summary.get("error") or ""
     lines = [f"\n{summary['status'].upper()}  {headline}"]
@@ -227,6 +252,8 @@ def format_report(summary) -> str:
     if summary.get("scriptsNeutralized"):
         notes = ", ".join(summary["scriptsNeutralized"])
         lines.append(f"  ⚠ disabled script blocks in: {notes}")
+    if summary.get("aven"):
+        lines += _aven_lines(summary["aven"])
     upkeep = summary.get("upkeep")
     if upkeep:
         mark = "✓" if upkeep["ok"] else "✗"

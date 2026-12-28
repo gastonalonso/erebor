@@ -14,6 +14,7 @@ import { type Setup, loadSetup } from '../src/plan.ts';
 
 export const REPO = resolve(import.meta.dirname, '../..');
 const FAKE_CLAUDE = join(REPO, 'tests/fake_claude.py');
+const FAKE_AVEN = join(REPO, 'tests/fake_aven.py');
 const DEFAULT_SOURCES = {
   fellow: { enabled: true },
   linear: { enabled: true },
@@ -81,6 +82,16 @@ export function scaffold(
   runScript(configFile, '--init');
   const setup = loadSetup(REPO, configFile);
   return { setup, vault, state: join(vault, '.state'), configFile };
+}
+
+/** Turn on a fake Aven holding one open task; return its database file. */
+export function connectAven({ setup, configFile, vault }: Scaffold): string {
+  const db = join(dirname(vault), 'aven.json');
+  const task = ['add', '--project', 'desktop', 'Fix the login page'];
+  execFileSync(FAKE_AVEN, ['--db', db, ...task], { input: '' });
+  setup.config.aven = { enabled: true, bin: FAKE_AVEN, db };
+  writeFileSync(configFile, JSON.stringify(setup.config));
+  return db;
 }
 
 /** Make it look as if the process `pid` is in the middle of a run. */

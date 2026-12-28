@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ import ingest
 import skill
 
 FAKE_CLAUDE = Path(__file__).with_name("fake_claude.py")
+FAKE_AVEN = Path(__file__).with_name("fake_aven.py")
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "Test",
     "GIT_AUTHOR_EMAIL": "test@example.com",
@@ -34,6 +36,7 @@ class ConfiguredTestCase(unittest.TestCase):
             },
         }
         config_file = self.tmp / "config.json"
+        self.config, self.config_file = config, config_file
         config_file.write_text(json.dumps(config))
         env = {**GIT_IDENTITY, "EREBOR_CONFIG": str(config_file)}
         patcher = mock.patch.dict(os.environ, env)
@@ -141,6 +144,59 @@ class IngestRunTest(ConfiguredTestCase):
         self.run_ingest("--init")
         note = (self.vault / "topics/checkout-redesign.md").read_text()
         self.assertIn('status: active\ndescription: "Checkout Redesign"', note)
+
+
+class AvenTest(ConfiguredTestCase):
+    def setUp(self):
+        super().setUp()
+        self.db = self.tmp / "aven.json"
+        options = {"enabled": True, "bin": str(FAKE_AVEN), "db": str(self.db)}
+        self.config_file.write_text(
+            json.dumps({**self.config, "aven": options})
+        )
+        self.aven("add", "--project", "desktop", "Fix the login page")
+
+    def aven(self, *args):
+        command = [str(FAKE_AVEN), "--db", str(self.db), *args]
+        subprocess.run(
+            command, input="", text=True, check=True, stdout=subprocess.DEVNULL
+        )
+
+    def test_claude_is_shown_the_open_tasks(self):
+        self.run_ingest(mode="aven")
+        prompt = next((self.state / "logs").glob("*[0-9].prompt.md"))
+        self.assertIn("Fix the login page", prompt.read_text())
+
+    def test_proposals_reach_aven(self):
+        self.assertEqual(self.run_ingest(mode="aven"), ingest.EXIT_OK)
+        tables = json.loads(self.db.read_text())
+        titles = [task["title"] for task in tables["tasks"]]
+        self.assertEqual(titles, ["Fix the login page", "Send Sam the link"])
+        self.assertIn("PR merged.", tables["notes"][0]["body"])
+
+    def test_second_run_repeats_nothing(self):
+        self.run_ingest(mode="aven")
+        self.run_ingest(mode="aven")
+        report = self.read_state("last-run.json")["aven"]
+        self.assertEqual((report["added"], report["duplicates"]), ([], 2))
+
+    def test_failed_write_makes_the_run_partial_but_keeps_cursors_moving(self):
+        Path(f"{self.db}.fail-add").touch()
+        self.assertEqual(self.run_ingest(mode="aven"), ingest.EXIT_PARTIAL)
+        self.assertEqual(self.read_state("last-run.json")["aven"]["pending"], 1)
+        self.assertEqual(
+            set(self.read_state("cursor.json")), {"fellow", "linear"}
+        )
+
+    def test_run_without_a_result_writes_nothing(self):
+        before = self.db.read_text()
+        self.run_ingest(mode="silent")
+        self.assertEqual(self.db.read_text(), before)
+
+    def test_dry_run_changes_nothing(self):
+        before = self.db.read_text()
+        self.run_ingest("--dry-run")
+        self.assertEqual(self.db.read_text(), before)
 
 
 class UpkeepTest(ConfiguredTestCase):

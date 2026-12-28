@@ -8,12 +8,13 @@ import { describe, it } from 'node:test';
 
 import {
   formatReport,
+  mergeAven,
   neutralizeScripts,
   succeededSources,
   summarizeRun,
 } from '../src/core.ts';
 import { ingest } from '../src/ingest.ts';
-import { claudeCommand, planRun } from '../src/plan.ts';
+import { AVEN_OFF, claudeCommand, planRun } from '../src/plan.ts';
 import { queue, upkeepPrompt } from '../src/upkeep.ts';
 import { build } from '../src/vault-index.ts';
 import { load } from '../src/vault-notes.ts';
@@ -84,6 +85,31 @@ summary = core.summarize_run(args["planned"], args["result"], outcome)
 print(json.dumps({"summary": summary, "report": core.format_report(summary),
                   "advanced": core.succeeded_sources(summary)}))
 `;
+const SCRIPT_AVEN_REPORT = `
+import json, sys
+import core
+summary, aven = json.load(sys.stdin)
+merged = core.merge_aven(summary, aven)
+print(json.dumps([merged, core.format_report(merged)]))
+`;
+const AVEN_REPORTS = {
+  'every proposal applied': {
+    added: [{ ref: 'WRK-1ABC', title: 'Send the link' }],
+    noted: [{ ref: 'WRK-2ABC', text: 'PR merged.' }],
+    duplicates: 1,
+    rejected: ['tasks: no title: {}'],
+    errors: [],
+    pending: 0,
+  },
+  'a proposal left waiting': {
+    added: [],
+    noted: [],
+    duplicates: 0,
+    rejected: [],
+    errors: ['aven add: locked'],
+    pending: 2,
+  },
+};
 const PLANNED = {
   fellow: { since: '2026-11-01T00:00:00Z', options: {} },
   github: { since: '2026-11-01T00:00:00Z', options: {} },
@@ -170,6 +196,7 @@ describe('what Claude is given', () => {
         VAULT: setup.config.vault,
         NOW: plan.startedAt,
         RESULT_FILE: join(setup.config.vault, '.state/run-result.json'),
+        TASKS: AVEN_OFF,
       },
     });
     assert.equal(plan.prompt, scriptPrompt);
@@ -227,6 +254,21 @@ describe('the outcome of a run', () => {
       };
       const args = { planned: PLANNED, result, ...outcome };
       assert.deepEqual(judged, python(SCRIPT_OUTCOME, args));
+    });
+  }
+});
+
+describe('what reached Aven', () => {
+  for (const [name, aven] of Object.entries(AVEN_REPORTS)) {
+    it(`is reported the same by both engines for ${name}`, () => {
+      const result = { runId: 'r1', summary: 'Done.', ...OUTCOMES['every source ok'] };
+      const outcome = { exitCode: 0, failure: null, claude: USAGE };
+      const summary = summarizeRun(PLANNED, result, outcome);
+      const merged = mergeAven(summary, aven);
+      assert.deepEqual(
+        [merged, formatReport(merged)],
+        python(SCRIPT_AVEN_REPORT, [summary, aven]),
+      );
     });
   }
 });

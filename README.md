@@ -50,6 +50,8 @@ Exit codes: `0` ok, `2` partial (a source failed or was only partly fetched),
    Anything else is denied.
 1. Claude files `inbox.md`, captures every substantive item that involves
    you, and updates topics, areas and people.
+1. If Aven is on, the runner adds the tasks and notes Claude proposed. See
+   "Linking Aven".
 1. If any topic holds decisions that aren't in the areas yet, a second,
    shorter Claude pass runs from `upkeep.md` with no source tools. It promotes
    up to five topics, archived ones first, and tidies part of what
@@ -151,6 +153,41 @@ Nothing blocks other sessions from changing the rest of the vault. The skill
 tells Claude to suggest each change and wait for a yes before making it,
 except a draft ADR, which it writes directly.
 
+## Linking Aven
+
+Aven, a local task manager, holds your tasks; the vault holds what you
+know. With the link on, each run reads the tasks and adds to them. Add this to
+`config.json`:
+
+```json
+"aven": { "enabled": true, "project": "work" }
+```
+
+`project` takes the new tasks that fit no other project, and Aven creates it
+the first time. `workspace` picks one other than `default`, and `bin` gives
+the path to `aven` when it isn't on the `PATH`.
+
+- **Read.** The prompt lists your open tasks, those closed in the last 30
+  days, and every closed or deleted task Erebor added. This list is in the
+  run's prompt, so it is sent to Claude and kept in `.state/logs/` for 30
+  days. It is never copied into a note.
+- **New tasks.** An action item of yours that a run captures for the first
+  time goes to Aven's inbox. It carries its source note in the description and
+  in the `erebor-source` field.
+- **Notes.** When a source shows news about an open task, such as a merged
+  PR, the task gets a note that links the source.
+- **Never.** A run doesn't change a task's status, priority, title or due
+  date, and doesn't delete one. Closing a task is yours.
+
+Claude has no Aven tool. It proposes in the result file, and `aven_link.py`
+drops a proposal that names no real source note, or that repeats an open task
+or one you closed from the same source. It matches titles by their words, so
+it relies on Claude to spot the same ask in other words.
+
+If Aven can't be reached, the run is partial and the proposals wait in
+`.state/aven-pending.json` for the next run. The plugin runs the same
+`aven_link.py`, so it needs `python3` when the link is on.
+
 ## Obsidian plugin (trial)
 
 `plugin/` holds the same run as a local Obsidian plugin, written in
@@ -220,6 +257,9 @@ last run or `./run.sh --index`.
   "costUsd": 0.82,
   "tokens": { "input": 2468853, "cached": 2308862, "output": 19222 },
   "permissionDenials": 1,
+  "aven": { "added": [{ "ref": "WRK-7KQ9", "title": "Send Sam the link" }],
+            "noted": [], "duplicates": 0, "rejected": [], "errors": [],
+            "pending": 0 },
   "upkeep": { "topics": ["billing-migration"], "ok": true },
   "lintEntries": 12,
   "logFile": ".../.state/logs/2026-11-02T160629.jsonl",
