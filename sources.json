@@ -13,23 +13,19 @@
   "linear": {
     "label": "Linear issues",
     "tools": [
-      "mcp__claude_ai_Linear__whoami",
-      "mcp__claude_ai_Linear__list_teams",
-      "mcp__claude_ai_Linear__get_team",
-      "mcp__claude_ai_Linear__list_issues",
-      "mcp__claude_ai_Linear__get_issue",
-      "mcp__claude_ai_Linear__list_comments",
-      "mcp__claude_ai_Linear__list_issue_statuses",
-      "mcp__claude_ai_Linear__list_projects",
-      "mcp__claude_ai_Linear__get_project",
-      "mcp__claude_ai_Linear__get_status_updates",
-      "mcp__claude_ai_Linear__list_milestones",
-      "mcp__claude_ai_Linear__get_milestone",
-      "mcp__claude_ai_Linear__list_documents",
-      "mcp__claude_ai_Linear__get_document",
-      "mcp__claude_ai_Linear__get_user"
+      "mcp__claude_ai_Linear__GetCurrentUser",
+      "mcp__claude_ai_Linear__ReadSkillGuide",
+      "mcp__claude_ai_Linear__DescribeEntityTypes",
+      "mcp__claude_ai_Linear__ListIssues",
+      "mcp__claude_ai_Linear__RetrieveEntities",
+      "mcp__claude_ai_Linear__QueryIssueActivity",
+      "mcp__claude_ai_Linear__SearchEntities",
+      "mcp__claude_ai_Linear__ListTeams",
+      "mcp__claude_ai_Linear__ListProjects",
+      "mcp__claude_ai_Linear__ListProjectUpdates",
+      "mcp__claude_ai_Linear__ListDocuments"
     ],
-    "instructions": "Issues assigned to me or created by me that were updated at or after `since` (Linear has no subscriber/watching filter, so assigned + created-by is the approximation). If `teams` is non-empty, only those team keys. One source note per issue at sources/linear/<IDENTIFIER>.md. When the note already exists, append a dated entry under '## Updates' only for meaningful changes: decisions or constraints in comments, scope changes, blockers, state transitions that end or start work. Ignore pure status churn and bot comments."
+    "instructions": "Issues assigned to me or created by me that were updated at or after `since` (Linear has no subscriber/watching filter, so assigned + created-by is the approximation). If `teams` is non-empty, only those team keys. Get my user id from GetCurrentUser, then call ListIssues with `view` {\"type\": \"All\"} (the MyActivity view leaves issues out), `orderBy` updatedAt, `limit` 50, and `filter` {\"updatedAt\": {\"$after\": \"<UTC date of since>\"}, \"$or\": [{\"assignee\": {\"$is\": \"<my id>\"}}, {\"creator\": {\"$is\": \"<my id>\"}}]}. The filter takes whole days, so drop issues updated before `since` yourself. While `page.hasMore` is true, call again with `skip` raised by 50. Read an issue's description with RetrieveEntities, and its comments and state changes with QueryIssueActivity; both take up to 10 issues a call. One source note per issue at sources/linear/<IDENTIFIER>.md. When the note already exists, append a dated entry under '## Updates' only for meaningful changes: decisions or constraints in comments, scope changes, blockers, state transitions that end or start work. Ignore pure status churn and bot comments."
   },
   "slack": {
     "label": "Slack (DMs, threads I'm in, chosen channels)",
