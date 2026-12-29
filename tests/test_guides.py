@@ -87,23 +87,28 @@ class GuideTest(unittest.TestCase):
         self.assertIn("Ideas project", inbox)
         self.assertIn("`idea — [[topic]] — <the idea>`", skill)
 
-    def test_due_marker_and_dashboard(self):
+    def test_my_tasks_live_only_in_aven(self):
+        guide = text("vault-template/.claude/CLAUDE.md")
+        prompt = text("prompt.md")
+        in_flight = text("vault-template/dashboards/In flight.md")
+        self.assertIn("never goes in a topic", guide)
+        self.assertNotIn("- [ ] Gaston", guide)
+        self.assertIn("Mine never go in a topic", prompt)
+        self.assertIn("the only place my action items are tracked", prompt)
+        self.assertNotIn("## Action items", in_flight)
+        self.assertFalse((REPO / "vault-template/dashboards/Due.md").exists())
+        for body in (guide, in_flight, text("README.md")):
+            self.assertNotIn("Due.md", body)
+            self.assertNotIn("[[Due]]", body)
+
+    def test_due_marker(self):
         guide = text("vault-template/.claude/CLAUDE.md")
         prompt = text("prompt.md")
         skill = text("skills/knowledge-vault/SKILL.md")
         inbox = text("vault-template/inbox.md")
-        due = text("vault-template/dashboards/Due.md")
-        in_flight = text("vault-template/dashboards/In flight.md")
-        readme = text("README.md")
         self.assertIn("(due YYYY-MM-DD)", guide)
         self.assertIn("use next week’s, not today", guide)
         self.assertIn("(due YYYY-MM-DD)", prompt)
         self.assertIn("relative phrases", prompt)
         self.assertIn("(due YYYY-MM-DD)", skill)
         self.assertIn("(due YYYY-MM-DD)", inbox)
-        self.assertIn("Overdue", due)
-        self.assertIn("Upcoming", due)
-        self.assertIn("(due YYYY-MM-DD)", due)
-        self.assertIn("Gaston —", due)
-        self.assertIn("[[Due]]", in_flight)
-        self.assertIn("dashboards/Due.md", readme)

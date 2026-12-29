@@ -137,14 +137,17 @@ Sessions write to the vault in these ways:
   architectural decision. The note is a draft with Approved unchecked. You
   accept it by checking Approved, setting `status: accepted`, and moving it
   to `adrs/<product>/`.
-- `inbox.md`, with your yes, for your lines. Action items, answers and
-  decisions that are not architectural are recorded as yours, so the skill
-  tells Claude to show you each line and wait. An idea is an `idea:` line,
-  not an action item, and is shown for a yes the same way. An
-  `- adr: <product> — …` line is how you hand an architectural decision to
-  the next ingest run.
+- Aven, with your yes, for your own action items, or `inbox.md` when the
+  `aven` command isn't there.
+- `inbox.md`, with your yes, for your other lines. Other people's action items,
+  answers and decisions that are not architectural are recorded as yours, so
+  the skill tells Claude to show you each line and wait. An idea is an `idea:`
+  line, not an action item, and is shown for a yes the same way. An
+  `- adr: <product> — …` line is how you hand an architectural decision to the
+  next ingest run.
 
-The next init refreshes `dashboards/Due.md` and `.claude/CLAUDE.md`. The installed skill updates with `./run.sh --install-skill`.
+The next init refreshes `.claude/CLAUDE.md`. The installed skill updates with
+`./run.sh --install-skill`.
 
 Nothing blocks other sessions from changing the rest of the vault. The skill
 tells Claude to suggest each change and wait for a yes before making it,
@@ -153,7 +156,10 @@ except a draft ADR, which it writes directly.
 ## Linking Aven
 
 Aven, a local task manager, holds your tasks; the vault holds what you
-know. With the link on, each run reads the tasks and adds to them. Add this to
+know. With the link on, each run reads the tasks and adds to them. Your action
+items are tracked nowhere else: a source note records that you took one on,
+but topics and dashboards hold only other people's. Without the link, that
+record is all there is. Add this to
 `config.json`:
 
 ```json

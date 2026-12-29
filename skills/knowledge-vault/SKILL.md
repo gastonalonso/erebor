@@ -173,18 +173,23 @@ as "Recording an architectural decision" describes, without waiting for a yes.
 
 Ingest picks up new tickets, PRs and meetings on its own, so add these only
 when the session turns up what no source will carry. Append lines to
-`inbox.md`. The next ingest run files an action item or a note under a source
-note, and moves an idea to Aven.
+`inbox.md`. The next ingest run files someone else's action item or a note
+under a source note, and moves an idea to Aven.
+
+The user's own action items live in Aven, their task manager, not in the
+vault. When the `aven` command is available, add one there instead: show the
+title and project, wait for a yes, then use `aven add`. Otherwise append it to
+`inbox.md` and the next run moves it.
 
 1. Check the topic note first, so you don't repeat what it has or re-answer
    an answered question.
 1. Show the user the exact lines and why each belongs, and wait for a yes.
    Then append them in one edit. If they decline, drop it.
-1. Action items are `- [ ] Owner — what`, without an owner for the user's
-   own. When the deadline is known, append `(due YYYY-MM-DD)` after the ask
-   (local date only; resolve “next Tuesday” and similar before writing). Notes
-   are plain bullets, `- [[topic-slug]] — what`. An idea is
-   `- idea: the idea`, or `- idea: [[topic-or-area]] — the idea`. An
-   idea is not an action item. Show it for a yes, the same as an action item.
-   Put the evidence in the line: a ticket ID, PR, URL, or "decided in a Claude
-   session on YYYY-MM-DD".
+1. Action items are `- [ ] Owner — what`. Leave the owner out for one of the
+   user's own that can't go straight to Aven. When the deadline is known,
+   append `(due YYYY-MM-DD)` after the ask (local date only; resolve “next
+   Tuesday” and similar before writing). Notes are plain bullets,
+   `- [[topic-slug]] — what`. An idea is `- idea: the idea`, or
+   `- idea: [[topic-or-area]] — the idea`. An idea is not an action item. Show
+   it for a yes, the same as an action item. Put the evidence in the line: a
+   ticket ID, PR, URL, or "decided in a Claude session on YYYY-MM-DD".

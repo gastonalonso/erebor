@@ -51,25 +51,10 @@ dv.table(
 );
 ```
 
-## Action items
-
-Mine only. Tick these off here or in the topic note; other people's items stay
-in the notes for context. Items with `(due YYYY-MM-DD)` also appear on [[Due]],
-grouped by how soon they fall.
-
-```dataview
-TASK
-FROM "topics"
-WHERE !completed AND meta(section).subpath = "Action items"
-  AND startswith(text, "Gaston —")
-  AND file.frontmatter.status != "archived"
-GROUP BY file.link
-```
-
 ## Waiting on others
 
-Open items owned by someone else, from topics and from Slack notes that aren't
-filed under any topic. They get ticked when a later source shows they're done.
+My own are in Aven. These are open items owned by someone else, from topics
+and from Slack notes that aren't filed under any topic. They get ticked when a later source shows they're done.
 
 ```dataview
 TASK
