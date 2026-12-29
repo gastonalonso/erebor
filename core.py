@@ -203,13 +203,6 @@ def merge_aven(summary, aven) -> dict:
     return {**summary, "status": status, "aven": aven}
 
 
-def merge_ideas(summary, ideas) -> dict:
-    """Record the ideas filed; a run that left some waiting is partial."""
-    waits = summary["status"] == "ok" and ideas["waiting"]
-    status = "partial" if waits else summary["status"]
-    return {**summary, "status": status, "ideas": ideas}
-
-
 def succeeded_sources(summary) -> list:
     return [
         name
@@ -249,18 +242,6 @@ def _aven_lines(aven) -> list:
     return lines
 
 
-def _idea_lines(ideas) -> list:
-    counts = f"{len(ideas['added'])} added, {ideas['duplicates']} already there"
-    headline = f"  ✓ ideas  {counts}"
-    if ideas["waiting"]:
-        headline = (
-            f"  ⚠ ideas  {counts}, {ideas['waiting']} still in inbox.md"
-            f" · {ideas['error']}"
-        )
-    added = [f"    + {idea['ref']} {idea['title']}" for idea in ideas["added"]]
-    return [headline, *added]
-
-
 def format_report(summary) -> str:
     headline = summary.get("summary") or summary.get("error") or ""
     lines = [f"\n{summary['status'].upper()}  {headline}"]
@@ -273,8 +254,6 @@ def format_report(summary) -> str:
         lines.append(f"  ⚠ disabled script blocks in: {notes}")
     if summary.get("aven"):
         lines += _aven_lines(summary["aven"])
-    if summary.get("ideas"):
-        lines += _idea_lines(summary["ideas"])
     upkeep = summary.get("upkeep")
     if upkeep:
         mark = "✓" if upkeep["ok"] else "✗"

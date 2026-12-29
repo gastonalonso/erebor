@@ -1,12 +1,3 @@
-## Inbox
-
-Typed in [[inbox]], waiting for the next ingest run to file them.
-
-```dataview
-TASK
-WHERE file.name = "inbox"
-```
-
 ## Topics
 
 Approve and Archive change the topic's `status` right away. To undo, edit

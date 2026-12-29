@@ -9,7 +9,6 @@ import { describe, it } from 'node:test';
 import {
   formatReport,
   mergeAven,
-  mergeIdeas,
   neutralizeScripts,
   succeededSources,
   summarizeRun,
@@ -93,27 +92,6 @@ summary, aven = json.load(sys.stdin)
 merged = core.merge_aven(summary, aven)
 print(json.dumps([merged, core.format_report(merged)]))
 `;
-const SCRIPT_IDEAS_REPORT = `
-import json, sys
-import core
-summary, ideas = json.load(sys.stdin)
-merged = core.merge_ideas(summary, ideas)
-print(json.dumps([merged, core.format_report(merged)]))
-`;
-const IDEAS_REPORTS = {
-  'every idea filed': {
-    added: [{ ref: 'IDS-1ABC', title: 'Cache it' }],
-    duplicates: 1,
-    waiting: 0,
-    error: null,
-  },
-  'an idea left waiting': {
-    added: [],
-    duplicates: 0,
-    waiting: 1,
-    error: 'aven add: locked',
-  },
-};
 const AVEN_REPORTS = {
   'every proposal applied': {
     added: [{ ref: 'WRK-1ABC', title: 'Send the link' }],
@@ -290,21 +268,6 @@ describe('what reached Aven', () => {
       assert.deepEqual(
         [merged, formatReport(merged)],
         python(SCRIPT_AVEN_REPORT, [summary, aven]),
-      );
-    });
-  }
-});
-
-describe('the ideas filed', () => {
-  for (const [name, ideas] of Object.entries(IDEAS_REPORTS)) {
-    it(`are reported the same by both engines for ${name}`, () => {
-      const result = { runId: 'r1', summary: 'Done.', ...OUTCOMES['every source ok'] };
-      const outcome = { exitCode: 0, failure: null, claude: USAGE };
-      const summary = summarizeRun(PLANNED, result, outcome);
-      const merged = mergeIdeas(summary, ideas);
-      assert.deepEqual(
-        [merged, formatReport(merged)],
-        python(SCRIPT_IDEAS_REPORT, [summary, ideas]),
       );
     });
   }

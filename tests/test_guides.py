@@ -9,43 +9,18 @@ def text(path):
 
 
 class GuideTest(unittest.TestCase):
-    def test_claude_holds_adr_guide_and_cloth_is_gone(self):
-        guide = text("vault-template/.claude/CLAUDE.md")
-        self.assertFalse((REPO / "vault-template" / "cloth.md").exists())
-        self.assertIn("adrs/drafts/<product>/<slug>.md", guide)
-        self.assertIn("- [ ] Approved", guide)
-        self.assertIn("ADRs (draft):", guide)
-        self.assertIn("not guess a folder", guide.casefold())
-        self.assertIn("## Decisions", guide)
-        self.assertNotIn("cloth.md", guide)
-
-    def test_ingest_routes_architecture_and_still_merges_the_rest(self):
-        prompt = text("prompt.md")
-        self.assertNotIn("cloth.md", prompt)
-        self.assertIn("CLAUDE.md", prompt)
-        self.assertIn("adrs/drafts/<product>/<slug>.md", prompt)
-        self.assertIn("`- [ ] Approved`", prompt)
-        self.assertIn("do not guess a folder", prompt)
-        self.assertIn("## Decisions", prompt)
-        self.assertIn("ADRs (draft):", prompt)
-        self.assertIn("Do not write `adrs/<product>/`", prompt)
-        self.assertIn("`adrs/drafts/`", prompt)
-
-    def test_upkeep_does_not_accept_or_copy_an_adr(self):
-        upkeep = text("upkeep.md")
-        self.assertNotIn("cloth.md", upkeep)
-        self.assertIn("Do not copy an ADR", upkeep)
-        self.assertIn("Never modify `CLAUDE.md`, `adrs/`", upkeep)
-
-    def test_skill_writes_drafts_and_discovers_by_product(self):
-        skill = text("skills/knowledge-vault/SKILL.md")
-        self.assertNotIn("cloth.md", skill)
-        self.assertIn(".claude/CLAUDE.md", skill)
-        self.assertIn("adrs/<product>/<slug>.md", skill)
-        self.assertIn("adrs/drafts/<product>/<slug>.md", skill)
-        self.assertIn("Do not check Approved", skill)
-        self.assertIn("Do not guess", skill)
-        self.assertIn("without waiting for a yes", skill)
+    def test_adrs_are_gone(self):
+        guides = [
+            "vault-template/.claude/CLAUDE.md",
+            "vault-template/inbox.md",
+            "prompt.md",
+            "upkeep.md",
+            "skills/knowledge-vault/SKILL.md",
+            "README.md",
+        ]
+        for path in guides:
+            self.assertNotRegex(text(path), r"(?i)\badrs?\b")
+        self.assertFalse((REPO / "vault-template/adrs").exists())
 
     def test_single_inbox_replaces_agent_inbox(self):
         self.assertFalse((REPO / "vault-template" / "agent-inbox.md").exists())
@@ -75,17 +50,17 @@ class GuideTest(unittest.TestCase):
         self.assertIn('"task_notes"', prompt)
         self.assertNotIn("aven", text("sources.json").casefold())
 
-    def test_ideas_go_to_aven_and_not_to_the_vault(self):
+    def test_inbox_takes_no_tasks_of_mine_and_no_ideas(self):
         guide = text("vault-template/.claude/CLAUDE.md")
         inbox = text("vault-template/inbox.md")
         prompt = text("prompt.md")
         skill = text("skills/knowledge-vault/SKILL.md")
-        for body in (guide, inbox, prompt, skill, text("README.md")):
-            self.assertNotIn("thoughts/", body)
-            self.assertNotIn("Thoughts", body)
-        self.assertIn("Leave an `idea:` line exactly as it is", prompt)
-        self.assertIn("Ideas project", inbox)
-        self.assertIn("`idea — [[topic]] — <the idea>`", skill)
+        self.assertIn("` — not filed: add it to Aven`", prompt)
+        self.assertIn("to-dos and ideas go in Aven, not here", inbox)
+        self.assertIn("My own action items and ideas don't\n  belong", guide)
+        self.assertIn("never\nin the vault or `inbox.md`", skill)
+        for body in (guide, inbox, skill):
+            self.assertNotIn("idea:", body)
 
     def test_my_tasks_live_only_in_aven(self):
         guide = text("vault-template/.claude/CLAUDE.md")

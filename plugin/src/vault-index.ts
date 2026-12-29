@@ -4,16 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { neutralizeScripts } from './core.ts';
-import { compare, setDefault, shown } from './python.ts';
+import { compare, shown } from './python.ts';
 import * as lint from './vault-lint.ts';
-import {
-  NON_DRAFT_STATUSES,
-  type Note,
-  asList,
-  load,
-  printed,
-  shownProduct,
-} from './vault-notes.ts';
+import { type Note, asList, load, printed } from './vault-notes.ts';
 import { Vault } from './vault.ts';
 
 const INDEX_DIR = 'index';
@@ -22,12 +15,10 @@ const GENERATED =
   'it: change the notes and it follows.';
 const MAP_INTRO =
   'One line per note. An archived topic is off the dashboard, not out of ' +
-  'date: what it decided still holds unless struck through. ADRs are ' +
-  'grouped by product. Drafts are listed apart and are not binding.';
+  'date: what it decided still holds unless struck through.';
 const KNOWLEDGE_INTRO =
   'Every live statement in the areas and topics, one per line, tagged ' +
-  'with its kind and its note. Superseded decisions are left out. ' +
-  'Accepted ADRs are listed after them, one per line. Drafts are left out.';
+  'with its kind and its note. Superseded decisions are left out.';
 const TICKETS_INTRO =
   'Every ticket and pull request with a note, or that two or more notes ' +
   'mention, and where it comes up.';
@@ -153,38 +144,6 @@ function statusRank(topic: Note): number {
     : 0;
 }
 
-function adrLine(vault: Vault, note: Note): string {
-  const status = shown(note.meta.get('status')) || 'draft';
-  const used = agentUses(vault, note.name);
-  const parts = [
-    shown(note.meta.get('title')),
-    shown(note.meta.get('date')),
-    used ? `used ${used}` : '',
-    labelled('topics', links(asList(note.meta.get('topics')))),
-    labelled('areas', links(asList(note.meta.get('areas')))),
-    labelled('supersedes', links(asList(note.meta.get('supersedes')))),
-  ];
-  return `- [[${note.name}]] — ${status} — ${joined(parts)}`;
-}
-
-function adrBlock(title: string, vault: Vault, drafts: boolean): string[] {
-  const grouped = new Map<string, Note[]>();
-  for (const note of vault.adrs) {
-    const recorded = NON_DRAFT_STATUSES.includes(shown(note.meta.get('status')));
-    if (recorded === drafts) continue;
-    setDefault(grouped, shownProduct(note), []).push(note);
-  }
-  if (grouped.size === 0) return [];
-  const lines = [`## ${title}`, ''];
-  for (const product of [...grouped.keys()].sort(compare)) {
-    lines.push(`### ${product}`, '');
-    const notes = grouped.get(product) ?? [];
-    notes.sort((one, other) => compare(one.name, other.name));
-    lines.push(...notes.map((note) => adrLine(vault, note)), '');
-  }
-  return lines;
-}
-
 function renderMap(vault: Vault): string {
   const topics = [...vault.topics].sort(
     (one, other) =>
@@ -195,10 +154,8 @@ function renderMap(vault: Vault): string {
   );
   return page('Vault map', MAP_INTRO, [
     ...section('Areas', vault.areas.map((area) => hubLine(vault, area))),
-    ...adrBlock('ADRs', vault, false),
     ...section('Topics', topics.map((topic) => hubLine(vault, topic))),
     ...section('People', vault.people.map((p) => personLine(vault, p))),
-    ...adrBlock('Drafts', vault, true),
     ...section('Dropped topics', dropped),
   ]);
 }
@@ -213,28 +170,11 @@ function statements(vault: Vault, heading: string): string[] {
   });
 }
 
-function acceptedAdrs(vault: Vault): string[] {
-  return vault.adrs
-    .filter((note) => note.meta.get('status') === 'accepted')
-    .sort(
-      (one, other) =>
-        compare(shownProduct(one), shownProduct(other)) ||
-        compare(one.name, other.name),
-    )
-    .map((note) => {
-      const title = shown(note.meta.get('title')) || note.name;
-      return `- [[${note.name}]] · ${shownProduct(note)} · ${title}`;
-    });
-}
-
 function renderKnowledge(vault: Vault): string {
   const lines = Object.keys(KINDS).flatMap((heading) =>
     section(heading, statements(vault, heading)),
   );
-  return page('Live knowledge', KNOWLEDGE_INTRO, [
-    ...lines,
-    ...section('ADRs', acceptedAdrs(vault)),
-  ]);
+  return page('Live knowledge', KNOWLEDGE_INTRO, lines);
 }
 
 function ticketNumber(key: string): bigint {

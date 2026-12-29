@@ -9,14 +9,13 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { fileIdeas, readTasks, writeTasks } from './aven.ts';
+import { readTasks, writeTasks } from './aven.ts';
 import {
   allowedTools,
   flagScripts,
   isResultForRun,
   localDate,
   mergeAven,
-  mergeIdeas,
   mergeUpkeep,
   runIdFor,
   succeededSources,
@@ -121,8 +120,6 @@ async function runLocked(
 
   // Interactive sessions and the dashboard change notes between runs.
   rebuild(vault);
-  // Before Claude reads the inbox, so ideas never pass through it.
-  const ideas = await fileIdeas(setup);
   const logDir = paths.logs;
   const job = { command, prompt, vault, logDir, runId, signal, onProgress };
   const run = await runClaude(job);
@@ -141,7 +138,6 @@ async function runLocked(
   if (upkeep) summary = mergeUpkeep(summary, upkeep);
   if (neutralized.length > 0) summary = flagScripts(summary, neutralized);
   if (aven) summary = mergeAven(summary, aven);
-  if (ideas) summary = mergeIdeas(summary, ideas);
   if (!run.cancelled) advanceCursors(vault, summary, startedAt);
   const final: LastRun = {
     runId,

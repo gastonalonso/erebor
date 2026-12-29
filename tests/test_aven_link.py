@@ -235,102 +235,14 @@ class NoteTest(AvenCase):
 
 
 class IdeaTest(AvenCase):
-    INTRO = "# Inbox\n\nTo add an idea, write `- idea: the idea`.\n\n"
-    FROM_SESSION = "- 2026-12-10 · desktop · idea — Cache it\n"
-
-    def setUp(self):
-        super().setUp()
-        self.inbox = self.vault / "inbox.md"
-
-    def file(self, *lines):
-        self.inbox.write_text(self.INTRO + "".join(lines))
-        return aven_link.file_ideas(self.config)
-
-    def left(self):
-        return self.inbox.read_text().removeprefix(self.INTRO)
-
-    def test_idea_moves_from_the_inbox_to_its_project(self):
-        report = self.file("- idea: Cache the manifest\n")
-        project = self.tables()["projects"][0]
-        task = self.tables()["tasks"][0]
-        self.assertEqual((project["key"], project["name"]), ("ideas", "Ideas"))
-        self.assertEqual(task["project_id"], project["id"])
-        self.assertEqual(
-            (task["title"], task["status"]), ("Cache the manifest", "inbox")
-        )
-        self.assertEqual(self.left(), "")
-        self.assertEqual((len(report["added"]), report["waiting"]), (1, 0))
-
-    def test_project_is_created_once(self):
-        self.file("- idea: One\n")
-        self.file("- idea: Two\n")
-        self.assertEqual(len(self.tables()["projects"]), 1)
-
-    def test_other_lines_stay(self):
-        others = "- [ ] Ask Sam\n- [[checkout]] — an idea: no\n"
-        self.file(others, "- idea: Cache it\n")
-        self.assertEqual(self.left(), others)
-
-    def test_inbox_without_ideas_is_left_alone(self):
-        self.assertIsNone(self.file("- [ ] Ask Sam\n"))
-        self.assertFalse(self.db.exists())
-
-    def test_off_leaves_the_line(self):
-        self.config["aven"]["enabled"] = False
-        self.assertIsNone(self.file("- idea: Cache it\n"))
-        self.assertEqual(self.left(), "- idea: Cache it\n")
-
-    def test_link_and_indented_lines_go_in_the_description(self):
-        self.file("- idea: [[checkout]] — Cache it\n  Per build.\n", "- x\n")
-        task = self.tables()["tasks"][0]
-        self.assertEqual(task["title"], "Cache it")
-        self.assertEqual(
-            task["description"], "Per build.\n\nAbout [[checkout]]"
-        )
-        self.assertEqual(self.left(), "- x\n")
-
-    def test_long_idea_is_kept_whole_in_the_description(self):
-        text = " ".join(["word"] * 100)
-        self.file(f"- idea: {text}\n")
-        self.assertEqual(self.tables()["tasks"][0]["description"], text)
-
-    def test_session_idea_says_where_it_came_from(self):
-        for kind in ("idea", "thought"):
-            self.file(f"- 2026-12-10 · desktop · {kind} — [[a]] — {kind} x\n")
-        for task in self.tables()["tasks"]:
-            self.assertEqual(
-                task["description"],
-                "About [[a]]\n\nFrom a Claude session in desktop, 2026-12-10.",
-            )
-
-    def test_open_idea_is_not_repeated(self):
-        report = self.file("- idea: Cache it\n", "- idea: cache it.\n")
-        self.assertEqual((len(report["added"]), report["duplicates"]), (1, 1))
-        self.assertEqual(self.left(), "")
-
-    def test_only_the_user_brings_back_a_closed_idea(self):
-        self.file("- idea: Cache it\n")
-        self.change_task(0, status="canceled")
-        self.assertEqual(self.file(self.FROM_SESSION)["added"], [])
-        self.assertEqual(len(self.file("- idea: Cache it\n")["added"]), 1)
-
-    def test_line_waits_when_aven_fails(self):
-        for what in ("", "-add"):
-            marker = self.fail(what)
-            report = self.file("- idea: Cache it\n")
-            self.assertEqual((report["added"], report["waiting"]), ([], 1))
-            self.assertIn("locked", report["error"])
-            self.assertEqual(self.left(), "- idea: Cache it\n")
-            marker.unlink()
-
     def test_ideas_are_listed_apart_from_tasks(self):
-        self.file("- idea: Cache it\n")
+        self.user_adds("Cache it", project="ideas")
         board = self.board()
         self.assertIn("Projects: none.", board)
         self.assertIn("Cache it", board.split("**Ideas**")[1])
 
     def test_idea_does_not_stand_in_for_a_task(self):
-        self.file("- idea: Send the link\n")
+        self.user_adds("Send the link", project="ideas")
         self.write([self.ask(project="ideas")])
         task = self.tables()["tasks"][1]
         self.assertEqual(task["project_id"], "projects-work")

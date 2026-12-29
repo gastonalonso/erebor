@@ -12,7 +12,7 @@ This pass fetches nothing. Its whole job is to keep what the vault already holds
 
 @@TOPICS@@
 
-   An archived topic is off my dashboard, not out of date: what it decided still holds. For a topic promoted before, only what changed since its `promoted:` date needs a look. Do not copy an ADR into an area `## Decisions`. Do not edit or move anything under `adrs/`.
+   An archived topic is off my dashboard, not out of date: what it decided still holds. For a topic promoted before, only what changed since its `promoted:` date needs a look.
 2. **Tidy.** Work through these sections of `index/lint.md`:
    - **Unfiled source notes.** For up to ten, read the note and add the area or topic it is about to its `areas:` or `topics:`. Create the area when "Area note format" allows it, and give it the facts the note supports. Leave a true one-off unfiled.
    - **People without a note.** For up to five, most frequent first, write the people note, or add the name to the `aliases` of the person it is another spelling of.
@@ -25,6 +25,6 @@ This pass fetches nothing. Its whole job is to keep what the vault already holds
 
 - **Never invent anything.** Every bullet you add to an area or people note must link to the source note that supports it. Read the source note when a topic's bullet is too thin to stand on its own.
 - **Never write code into notes.** No `dataviewjs` blocks and no inline `$=` queries: Obsidian runs them as code.
-- **Only touch your own files.** Write only under `areas/`, `people/`, `topics/` and `runs/`, and to the `topics:` and `areas:` lines of notes under `sources/`. Never modify `CLAUDE.md`, `adrs/`, `dashboards/`, `index/`, `.obsidian/`, `inbox.md`, or anything else. The index is rebuilt from your notes after the pass.
+- **Only touch your own files.** Write only under `areas/`, `people/`, `topics/` and `runs/`, and to the `topics:` and `areas:` lines of notes under `sources/`. Never modify `CLAUDE.md`, `dashboards/`, `index/`, `.obsidian/`, `inbox.md`, or anything else. The index is rebuilt from your notes after the pass.
 
 End with a one-line summary as your final reply.

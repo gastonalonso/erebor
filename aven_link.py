@@ -4,11 +4,9 @@
 A run reads the tasks to tell Claude what is already tracked, and writes only
 new inbox tasks and notes. It never edits, closes or deletes a task. Claude has
 no Aven access: it proposes in the result file, and `write` checks and applies.
-The ideas in the vault's `inbox.md` don't pass through Claude at all:
-`file_ideas` moves them to their own project before it starts.
 
 The script engine imports this module. The plugin runs it, with JSON on stdin
-and stdout: `aven_link.py read`, `aven_link.py ideas` and `aven_link.py write`.
+and stdout: `aven_link.py read` and `aven_link.py write`.
 """
 
 from __future__ import annotations
@@ -19,7 +17,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import textwrap
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -27,7 +24,7 @@ from pathlib import Path
 OFF = "Off."
 SOURCE_FIELD = "erebor-source"
 DEFAULT_PROJECT = "work"
-IDEAS_PROJECT, IDEAS_KEY = "Ideas", "ideas"
+IDEAS_KEY = "ideas"
 DEFAULT_WORKSPACE = "default"
 PENDING_FILE = "aven-pending.json"
 EXPORT_FORMAT, EXPORT_VERSION = "aven-export", 2
@@ -38,15 +35,6 @@ MIN_REF_LENGTH = 4
 TITLE_LIMIT, EXCERPT_LIMIT = 200, 200
 CREATED = re.compile(r"^created (\S+)", re.MULTILINE)
 ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-# `- idea: text` is the user's. `- <day> · <folder> · idea — text` is another
-# Claude session's; older copies of the skill call that kind `thought`.
-IDEA_LINE = re.compile(
-    r"[-*] (?:idea:|(?P<day>\d{4}-\d{2}-\d{2}) · (?P<folder>[^·]+) · "
-    r"(?:idea|thought) —)\s*(?P<text>\S.*)",
-    re.IGNORECASE,
-)
-IDEA_LINKS = re.compile(r"((?:\[\[[^\]]+\]\][,\s]*)+)—\s*(\S.*)")
-NOT_FILED = re.compile(r"\s+— not filed: .*$")
 
 
 class AvenError(Exception):
@@ -474,126 +462,14 @@ def write(config, result) -> dict | None:
     return {**writer.report, "pending": waiting}
 
 
-# --- Ideas -----------------------------------------------------------------
-
-
-@dataclass
-class Idea:
-    raw: str  # its lines in the inbox, to take out once Aven has it
-    text: str
-    details: str
-    links: str
-    day: str | None
-    folder: str | None
-
-    @property
-    def title(self) -> str:
-        return _one_line(self.text, TITLE_LIMIT)
-
-    @property
-    def description(self) -> str:
-        whole = "" if self.title == self.text else self.text
-        about = f"About {self.links}" if self.links else ""
-        origin = (
-            f"From a Claude session in {self.folder}, {self.day}."
-            if self.folder
-            else ""
-        )
-        return "\n\n".join(filter(None, (whole, self.details, about, origin)))
-
-
-def _find_ideas(inbox: str) -> list:
-    """The inbox's idea lines, each with the indented lines under it."""
-    ideas, lines = [], inbox.splitlines(keepends=True)
-    for index, line in enumerate(lines):
-        match = IDEA_LINE.fullmatch(line.rstrip())
-        if not match:
-            continue
-        end = index + 1
-        while end < len(lines) and re.match(r"[ \t]+\S", lines[end]):
-            end += 1
-        text, links = NOT_FILED.sub("", match["text"]), ""
-        linked = IDEA_LINKS.fullmatch(text)
-        if linked:
-            links, text = linked[1].strip(" ,"), linked[2]
-        ideas.append(
-            Idea(
-                raw="".join(lines[index:end]),
-                text=" ".join(text.split()),
-                details=textwrap.dedent(
-                    "".join(lines[index + 1 : end])
-                ).strip(),
-                links=links,
-                day=match["day"],
-                folder=match["folder"],
-            )
-        )
-    return ideas
-
-
-def _is_known_idea(idea: Idea, board: Board) -> bool:
-    """A session may not bring back an idea the user closed; the user may."""
-    return any(
-        _same_title(task.title, idea.title) and (task.is_open or idea.folder)
-        for task in board.tasks
-        if task.is_idea
-    )
-
-
-def _add_ideas(config, inbox: Path, ideas: list, report: dict) -> None:
-    board = read_board(config)
-    if IDEAS_KEY not in board.projects:
-        _aven(config, "project", "create", IDEAS_PROJECT)
-    added = []
-    for idea in ideas:
-        is_repeat = any(_same_title(idea.title, title) for title in added)
-        if is_repeat or _is_known_idea(idea, board):
-            report["duplicates"] += 1
-        else:
-            ref = _create_task(
-                config, idea.title, idea.description, "--project", IDEAS_KEY
-            )
-            added.append(idea.title)
-            report["added"].append({"ref": ref, "title": idea.title})
-        # Read again each time: the user may be typing in it.
-        inbox.write_text(inbox.read_text().replace(idea.raw, "", 1))
-        report["waiting"] -= 1
-
-
-def file_ideas(config) -> dict | None:
-    """Move the inbox's ideas to Aven. A line stays until Aven has it."""
-    inbox = Path(config["vault"]) / "inbox.md"
-    if not is_enabled(config) or not inbox.exists():
-        return None
-    ideas = _find_ideas(inbox.read_text())
-    if not ideas:
-        return None
-    report = {
-        "added": [],
-        "duplicates": 0,
-        "waiting": len(ideas),
-        "error": None,
-    }
-    try:
-        _add_ideas(config, inbox, ideas, report)
-    except AvenError as error:
-        report["error"] = str(error)
-    return report
-
-
 def main(argv) -> int:
-    if argv not in (["read"], ["ideas"], ["write"]):
-        print(
-            "usage: aven_link.py read|ideas|write < request.json",
-            file=sys.stderr,
-        )
+    if argv not in (["read"], ["write"]):
+        print("usage: aven_link.py read|write < request.json", file=sys.stderr)
         return 64
     request = json.load(sys.stdin)
     config = request["config"]
     if argv == ["read"]:
         answer = prompt_section(config)
-    elif argv == ["ideas"]:
-        answer = file_ideas(config)
     else:
         answer = write(config, request["result"])
     print(json.dumps(answer))
