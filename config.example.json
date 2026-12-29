@@ -19,6 +19,11 @@
       "enabled": true,
       "skip_one_on_ones": true
     },
+    "granola": {
+      "enabled": false,
+      "skip_one_on_ones": true,
+      "transcripts": false
+    },
     "linear": {
       "enabled": true,
       "teams": []

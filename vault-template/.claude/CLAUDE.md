@@ -66,7 +66,7 @@ Slugs are lowercase words joined by hyphens, such as `checkout-redesign`.
 
 ```markdown
 ---
-source: fellow            # fellow | linear | github | slack | calendar | gmail | manual | agent
+source: granola           # granola | fellow | linear | github | slack | calendar | gmail | manual | agent
 source_id: "<id from the source system>"
 url: "<link back to the original>"
 title: "<original title>"

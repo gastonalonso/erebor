@@ -10,6 +10,15 @@
     ],
     "instructions": "Meetings that started at or after `since`. Never search a wider window: a 7-day search returns ~50k characters and overflows. Start from get_meeting_summary; fetch the transcript only when the summary touches a known topic or area and you need the reasoning, objections, or exact wording behind a decision or constraint. If `skip_one_on_ones` is true, skip meetings with exactly two participants or titled like '1:1', '1-1', '<>' or 'one on one' (count them as skipped). Action items with more than 10 assignees are all-hands broadcasts: ignore them. Source note path: sources/fellow/YYYY-MM-DD-<meeting-slug>.md."
   },
+  "granola": {
+    "label": "Granola meetings",
+    "tools": [
+      "mcp__claude_ai_Granola__search_meetings",
+      "mcp__claude_ai_Granola__get_meetings",
+      "mcp__claude_ai_Granola__get_meeting_transcript"
+    ],
+    "instructions": "Meetings whose notes changed since `since`. List them with search_meetings, passing `updated_after` = `since`, `attended_only` = true and `max_participants` = 10, with no query, keywords or dates, and follow `next_cursor` to the end. `updated_after` also finds a meeting whose summary was finished after the last run. Leave out upcoming meetings and ones that have no summary or notes yet: they come back once they do. Then read them with get_meetings, five IDs per call with `attachments` = \"none\", and read anything it lists under `omitted_meetings`. The free plan allows few calls an hour, so never fetch one meeting at a time. If you hit a rate limit, set `error` and name the meetings you did not read. Call get_meeting_transcript only when `transcripts` is true (it needs a paid plan), and then only when the summary touches a known topic or area and you need the reasoning, objections, or exact wording behind a decision or constraint. My private notes are my own words; the summary is AI-written, so prefer my notes where they differ, and record an action item's owner only when the notes name one. If `skip_one_on_ones` is true, skip meetings with exactly two participants or titled like '1:1', '1-1', '<>' or 'one on one' (count them as skipped). If a source note already has this meeting's `source_id`, update it instead of writing another. `source_id` is the meeting's ID and `url` is its note link. Source note path: sources/granola/YYYY-MM-DD-<meeting-slug>.md, dated by when the meeting took place."
+  },
   "linear": {
     "label": "Linear issues",
     "tools": [
@@ -50,7 +59,7 @@
       "mcp__claude_ai_Google_Calendar__get_event",
       "mcp__claude_ai_Google_Calendar__search_events"
     ],
-    "instructions": "Events from `since` until `days_ahead` days in the future. Do not write source notes for routine events (standups, 1:1s, focus blocks). Use events only to add upcoming dates, deadlines, and milestones to the Timeline of a topic they clearly relate to; when you do, write a short source note at sources/calendar/YYYY-MM-DD-cal-<event-slug>.md so the timeline entry has something to link to. The `cal-` keeps its name apart from the Fellow note for the same meeting."
+    "instructions": "Events from `since` until `days_ahead` days in the future. Do not write source notes for routine events (standups, 1:1s, focus blocks). Use events only to add upcoming dates, deadlines, and milestones to the Timeline of a topic they clearly relate to; when you do, write a short source note at sources/calendar/YYYY-MM-DD-cal-<event-slug>.md so the timeline entry has something to link to. The `cal-` keeps its name apart from the Granola or Fellow note for the same meeting."
   },
   "gmail": {
     "label": "Gmail (labeled threads)",

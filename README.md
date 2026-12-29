@@ -1,6 +1,6 @@
 # Erebor
 
-Pulls new items from Fellow, Linear and other work sources into an Obsidian
+Pulls new items from Granola, Linear and other work sources into an Obsidian
 vault using `claude -p`. Each run writes one note per meeting or ticket, then
 updates the notes that link every decision, constraint and open question back
 to its source: topic notes for each project, and area and people notes for what
