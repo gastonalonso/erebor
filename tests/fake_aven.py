@@ -24,6 +24,9 @@ for flag in ("--project", "--status", "--metadata", "--due"):
     add.add_argument(flag, default="")
 add.add_argument("--description-stdin", action="store_true")
 add.add_argument("title")
+project = commands.add_parser("project")
+project.add_argument("action", choices=["create"])
+project.add_argument("name")
 note = commands.add_parser("note")
 note.add_argument("ref")
 note.add_argument("--stdin", action="store_true")
@@ -76,6 +79,9 @@ elif args.command == "add":
         field = find_or_insert("metadata_fields", key)
         insert("task_metadata", task_id=task_id, field_id=field, value=value)
     print(f"created {prefix}-{task_id[:4]} ref={task_id[:4]}")
+elif args.command == "project":
+    key = args.name.lower()
+    find_or_insert("projects", key, name=args.name, prefix="IDS", deleted=0)
 elif args.command == "note":
     insert("notes", task_id=args.ref, body=sys.stdin.read())
     print("noted")

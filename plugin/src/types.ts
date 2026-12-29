@@ -32,6 +32,14 @@ export interface AvenReport {
   pending: number;
 }
 
+/** What `aven_link.py ideas` did with the inbox's ideas. */
+export interface IdeasReport {
+  added: { ref: string; title: string }[];
+  duplicates: number;
+  waiting: number;
+  error: string | null;
+}
+
 /** The lookback settings of a config, plus a one-off override. */
 export interface Window {
   initial_lookback_days?: number;
@@ -113,5 +121,6 @@ export interface Summary {
   upkeep?: { topics: string[]; ok: boolean };
   scriptsNeutralized?: string[];
   aven?: AvenReport;
+  ideas?: IdeasReport;
   lintEntries?: number;
 }

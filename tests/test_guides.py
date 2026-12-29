@@ -75,6 +75,18 @@ class GuideTest(unittest.TestCase):
         self.assertIn('"task_notes"', prompt)
         self.assertNotIn("aven", text("sources.json").casefold())
 
+    def test_ideas_go_to_aven_and_not_to_the_vault(self):
+        guide = text("vault-template/.claude/CLAUDE.md")
+        inbox = text("vault-template/inbox.md")
+        prompt = text("prompt.md")
+        skill = text("skills/knowledge-vault/SKILL.md")
+        for body in (guide, inbox, prompt, skill, text("README.md")):
+            self.assertNotIn("thoughts/", body)
+            self.assertNotIn("Thoughts", body)
+        self.assertIn("Leave an `idea:` line exactly as it is", prompt)
+        self.assertIn("Ideas project", inbox)
+        self.assertIn("`idea — [[topic]] — <the idea>`", skill)
+
     def test_due_marker_and_dashboard(self):
         guide = text("vault-template/.claude/CLAUDE.md")
         prompt = text("prompt.md")

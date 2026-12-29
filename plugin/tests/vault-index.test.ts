@@ -39,10 +39,6 @@ function person(slug: string, name: string, meta: Fields = {}): Note {
   return note(`people/${slug}.md`, '', { name, ...meta });
 }
 
-function thought(name: string, body = '', meta: Fields = {}): Note {
-  return note(`thoughts/${name}.md`, body, meta);
-}
-
 const ADR_BODY = `
 ## Approval
 
@@ -176,33 +172,6 @@ describe('the map', () => {
     )['map.md'];
     assert.ok(lineFor(text, '- [[jane-').includes('in 2 source notes'));
   });
-
-  it('lists an open thought and keeps its description out of knowledge', () => {
-    const idea = thought('cache-the-manifest', '', {
-      status: 'open',
-      by: 'user',
-      description: 'Cache the manifest locally',
-      topics: ['checkout-redesign'],
-    });
-    const files = index(idea);
-    const line = lineFor(files['map.md'], '- [[cache-the-manifest]]');
-    assert.equal(
-      line,
-      '- [[cache-the-manifest]] — open — Cache the manifest locally' +
-        ' · by: user · topics: [[checkout-redesign]]',
-    );
-    assert.ok(!files['knowledge.md'].includes('Cache the manifest locally'));
-  });
-
-  it('keeps an archived thought, with its status', () => {
-    const idea = thought('cache-the-manifest', '', {
-      status: 'archived',
-      description: 'Cache the manifest locally',
-    });
-    const text = index(idea)['map.md'];
-    const line = lineFor(text, '- [[cache-the-manifest]]');
-    assert.ok(line.includes('— archived —'));
-  });
 });
 
 const DECISIONS =
@@ -322,16 +291,6 @@ describe('lint', () => {
   it('never calls an agent note unfiled', () => {
     const agent = source('agent-2026-11-18-app', '', { source: 'agent' });
     assert.ok(!lint(agent).includes('Unfiled'));
-  });
-
-  it('flags a thought that names a missing topic', () => {
-    const text = lint(
-      topic('checkout'),
-      thought('cache-the-manifest', '', { topics: ['missing'] }),
-      thought('keep-the-note', '', { topics: ['checkout'] }),
-    );
-    assert.ok(text.includes('[[cache-the-manifest]] names topic `missing`'));
-    assert.ok(!text.includes('[[keep-the-note]] names topic'));
   });
 
   it('flags frontmatter that names a dropped topic', () => {

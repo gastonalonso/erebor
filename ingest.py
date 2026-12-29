@@ -189,6 +189,8 @@ def ingest(args, config) -> int:
 
         # Interactive sessions and the dashboard change notes between runs.
         vault_index.rebuild(vault)
+        # Before Claude reads the inbox, so ideas never pass through it.
+        ideas = aven_link.file_ideas(config)
         run = runner.run_claude(command, prompt, vault, log_dir, run_id)
         result = read_json(result_file)
         if not core.is_result_for_run(result, run_id):
@@ -221,6 +223,8 @@ def ingest(args, config) -> int:
             summary = core.flag_scripts(summary, neutralized)
         if aven:
             summary = core.merge_aven(summary, aven)
+        if ideas:
+            summary = core.merge_ideas(summary, ideas)
         if not run["cancelled"]:
             cursors.update(
                 {name: started_at for name in core.succeeded_sources(summary)}

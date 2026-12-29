@@ -3,6 +3,7 @@
 import { BOUNDARY, SPACE, jsonDumps } from './python.ts';
 import type {
   AvenReport,
+  IdeasReport,
   Catalog,
   Outcome,
   Planned,
@@ -240,6 +241,13 @@ export function mergeAven(summary: Summary, aven: AvenReport): Summary {
   return { ...summary, status, aven };
 }
 
+/** Record the ideas filed; a run that left some waiting is partial. */
+export function mergeIdeas(summary: Summary, ideas: IdeasReport): Summary {
+  const isWaiting = summary.status === 'ok' && ideas.waiting > 0;
+  const status = isWaiting ? 'partial' : summary.status;
+  return { ...summary, status, ideas };
+}
+
 export function succeededSources(summary: Summary): string[] {
   const names = Object.keys(summary.sources);
   return names.filter((name) => fetchedFully(summary.sources[name]));
@@ -288,6 +296,18 @@ function avenLines(aven: AvenReport): string[] {
   ];
 }
 
+function ideaLines(ideas: IdeasReport): string[] {
+  const counts =
+    `${ideas.added.length} added, ${ideas.duplicates} already there`;
+  const headline =
+    ideas.waiting === 0
+      ? `  ✓ ideas  ${counts}`
+      : `  ⚠ ideas  ${counts}, ${ideas.waiting} still in inbox.md` +
+        ` · ${ideas.error}`;
+  const added = ideas.added.map((idea) => `    + ${idea.ref} ${idea.title}`);
+  return [headline, ...added];
+}
+
 export function formatReport(summary: Summary): string {
   const { upkeep, scriptsNeutralized, lintEntries } = summary;
   const headline = summary.summary || summary.error || '';
@@ -300,6 +320,7 @@ export function formatReport(summary: Summary): string {
     lines.push(`  ⚠ disabled script blocks in: ${notes}`);
   }
   if (summary.aven) lines.push(...avenLines(summary.aven));
+  if (summary.ideas) lines.push(...ideaLines(summary.ideas));
   if (upkeep) {
     const mark = upkeep.ok ? '✓' : '✗';
     lines.push(`  ${mark} upkeep  ${upkeep.topics.join(', ')}`);

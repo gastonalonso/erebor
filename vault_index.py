@@ -31,7 +31,6 @@ TICKETS_INTRO = (
     "mention, and where it comes up."
 )
 STATUS_ORDER = ("active", "paused", "proposed", "archived")
-THOUGHT_ORDER = ("open", "acted", "archived")
 DROPPED = "dropped"
 AGENT = "agent"
 TICKET_SOURCES = ("linear", "github")
@@ -67,7 +66,6 @@ class Vault:
         self.dropped = [t for t in topics if t.meta.get("status") == DROPPED]
         self.topics = [t for t in topics if t.meta.get("status") != DROPPED]
         self.hubs = self.areas + self.topics
-        self.thoughts = self._in("thoughts")
         self.adrs = self._in("adrs")
         self.evidence = {hub.name: self._evidence(hub) for hub in self.hubs}
         self.person_named = self._person_names()
@@ -211,27 +209,6 @@ def _person_line(vault: Vault, person: Note) -> str:
     return f"- [[{person.name}]] — {name} — {_joined(parts)}"
 
 
-def _thought_rank(thought: Note) -> tuple:
-    status = thought.meta.get("status")
-    rank = (
-        THOUGHT_ORDER.index(status)
-        if status in THOUGHT_ORDER
-        else len(THOUGHT_ORDER)
-    )
-    return rank, thought.name
-
-
-def _thought_line(thought: Note) -> str:
-    status = thought.meta.get("status") or "open"
-    parts = [
-        thought.meta.get("description"),
-        _labelled("by", thought.meta.get("by")),
-        _labelled("topics", links(as_list(thought.meta.get("topics")))),
-        _labelled("areas", links(as_list(thought.meta.get("areas")))),
-    ]
-    return f"- [[{thought.name}]] — {status} — {_joined(parts)}"
-
-
 def _status_rank(topic: Note) -> tuple:
     status = topic.meta.get("status")
     rank = STATUS_ORDER.index(status) if status in STATUS_ORDER else 0
@@ -274,7 +251,6 @@ def _adr_block(title: str, vault: Vault, *, drafts: bool) -> list:
 
 def render_map(vault: Vault) -> str:
     topics = sorted(vault.topics, key=_status_rank)
-    thoughts = sorted(vault.thoughts, key=_thought_rank)
     dropped = [
         f"- {topic.name} — {topic.meta.get('description', '')}"
         for topic in vault.dropped
@@ -284,7 +260,6 @@ def render_map(vault: Vault) -> str:
         *_adr_block("ADRs", vault, drafts=False),
         *_section("Topics", [_hub_line(vault, t) for t in topics]),
         *_section("People", [_person_line(vault, p) for p in vault.people]),
-        *_section("Thoughts", [_thought_line(t) for t in thoughts]),
         *_adr_block("Drafts", vault, drafts=True),
         *_section("Dropped topics", dropped),
     ]

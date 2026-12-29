@@ -36,9 +36,7 @@ for the user's yes, as "Adding to the vault" describes.
 
 1. Read `index/map.md`. It lists every area, topic, person and ADR in one
    line, with a description, other names, and the notes most tied to it.
-   Read the Thoughts section too. An open thought is an idea, not a decision.
-   If the work is that idea, tell the user and append a `link` line. Match by
-   meaning, not exact words.
+   Match by meaning, not exact words.
 1. When the work is for a product, read that product's ADRs from the map.
    Accepted notes are under **ADRs**, grouped by product. Drafts are under
    **Drafts** and are not binding. Then read each accepted note that bears
@@ -105,15 +103,15 @@ user in one line what you added. One line per item:
   an ADR when the task relied on it.
 - `gap — <question>`: something you needed that the vault couldn't answer,
   with what it did have.
-- `thought — [[topic]] — <the idea>`: an idea this session noticed that the
+- `idea — [[topic]] — <the idea>`: an idea this session noticed that the
   user did not state. Append it without asking, the same as `gap`. It is not
-  an action item. Do not write `thoughts/` yourself. The topic link is
-  optional.
+  an action item. The next run moves it to the Ideas project in Aven, the
+  user's task manager. The topic link is optional.
 - `stale — [[note]] says X; <evidence> shows Y`: the code or the user
   contradicted the vault.
 - `link — [[a]] and [[b]]: <how they relate>`: a connection the vault doesn't
-  show, such as the PR behind an action item, two areas that bear on one
-  task, or an open thought and the topic the work belongs to.
+  show, such as the PR behind an action item, or two areas that bear on one
+  task.
 - `fact — [[area-or-topic]] — <what you established>, per <evidence>`: a
   lasting fact about how a system works. Not the status of your task.
 
@@ -176,7 +174,7 @@ as "Recording an architectural decision" describes, without waiting for a yes.
 Ingest picks up new tickets, PRs and meetings on its own, so add these only
 when the session turns up what no source will carry. Append lines to
 `inbox.md`. The next ingest run files an action item or a note under a source
-note, and an idea as a thought note.
+note, and moves an idea to Aven.
 
 1. Check the topic note first, so you don't repeat what it has or re-answer
    an answered question.
@@ -186,7 +184,7 @@ note, and an idea as a thought note.
    own. When the deadline is known, append `(due YYYY-MM-DD)` after the ask
    (local date only; resolve “next Tuesday” and similar before writing). Notes
    are plain bullets, `- [[topic-slug]] — what`. An idea is
-   `- idea: the thought`, or `- idea: [[topic-or-area]] — the thought`. An
+   `- idea: the idea`, or `- idea: [[topic-or-area]] — the idea`. An
    idea is not an action item. Show it for a yes, the same as an action item.
    Put the evidence in the line: a ticket ID, PR, URL, or "decided in a Claude
    session on YYYY-MM-DD".

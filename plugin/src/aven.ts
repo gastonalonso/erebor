@@ -8,12 +8,12 @@ import { join } from 'node:path';
 
 import { UsageError } from './core.ts';
 import { AVEN_OFF, type Setup } from './plan.ts';
-import type { AvenReport, RunResult } from './types.ts';
+import type { AvenReport, IdeasReport, RunResult } from './types.ts';
 import { childEnv } from './vault-files.ts';
 
 function call<Answer>(
   setup: Setup,
-  action: 'read' | 'write',
+  action: 'read' | 'ideas' | 'write',
   request: object,
 ): Promise<Answer> {
   const script = join(setup.repoDir, 'aven_link.py');
@@ -39,6 +39,12 @@ function call<Answer>(
 export async function readTasks(setup: Setup): Promise<string> {
   if (!setup.config.aven?.enabled) return AVEN_OFF;
   return call<string>(setup, 'read', {});
+}
+
+/** Move the inbox's ideas to Aven; null when there are none, or it is off. */
+export async function fileIdeas(setup: Setup): Promise<IdeasReport | null> {
+  if (!setup.config.aven?.enabled) return null;
+  return call<IdeasReport | null>(setup, 'ideas', {});
 }
 
 // By now the run has done its work, so a broken link must not lose it. The

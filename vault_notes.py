@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-NOTE_FOLDERS = ("areas", "topics", "people", "sources", "thoughts", "adrs")
+NOTE_FOLDERS = ("areas", "topics", "people", "sources", "adrs")
 ADR_FOLDER = "adrs"
 NON_DRAFT_STATUSES = frozenset(
     {"accepted", "superseded", "deprecated", "rejected"}

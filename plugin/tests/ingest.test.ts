@@ -202,6 +202,16 @@ describe('a run linked to Aven', () => {
     assert.deepEqual([aven?.added, aven?.duplicates], [[], 2]);
   });
 
+  it('moves an idea from the inbox to Aven', async (t) => {
+    const { setup, db } = linked(t);
+    writeFiles(setup.config.vault, { 'inbox.md': '- idea: Cache it\n- x\n' });
+    const { ideas } = await ingest(setup);
+    assert.equal(ideas?.added[0].title, 'Cache it');
+    assert.match(readFileSync(db, 'utf8'), /"title": "Cache it"/);
+    const inbox = join(setup.config.vault, 'inbox.md');
+    assert.equal(readFileSync(inbox, 'utf8'), '- x\n');
+  });
+
   it('is partial when Aven refuses a task', async (t) => {
     const { setup, db } = linked(t);
     writeFileSync(`${db}.fail-add`, '');

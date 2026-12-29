@@ -174,6 +174,21 @@ class AvenTest(ConfiguredTestCase):
         self.assertEqual(titles, ["Fix the login page", "Send Sam the link"])
         self.assertIn("PR merged.", tables["notes"][0]["body"])
 
+    def test_ideas_leave_the_inbox_even_when_claude_fails(self):
+        inbox = self.vault / "inbox.md"
+        self.vault.mkdir()
+        inbox.write_text("- idea: Cache it\n- [ ] Ask Sam\n")
+        self.run_ingest(mode="silent")
+        self.assertEqual(inbox.read_text(), "- [ ] Ask Sam\n")
+        ideas = self.read_state("last-run.json")["ideas"]
+        self.assertEqual(ideas["added"][0]["title"], "Cache it")
+
+    def test_waiting_idea_makes_the_run_partial(self):
+        self.vault.mkdir()
+        (self.vault / "inbox.md").write_text("- idea: Cache it\n")
+        Path(f"{self.db}.fail-project").touch()
+        self.assertEqual(self.run_ingest(mode="aven"), ingest.EXIT_PARTIAL)
+
     def test_second_run_repeats_nothing(self):
         self.run_ingest(mode="aven")
         self.run_ingest(mode="aven")

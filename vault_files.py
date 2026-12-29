@@ -48,10 +48,9 @@ def init_vault(vault: Path, template: Path, seed_topics) -> None:
     rules = Path(".claude") / "CLAUDE.md"
     (vault / rules).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(template / rules, vault / rules)
-    for name in ("Thoughts.md", "Due.md"):
-        dashboard = Path("dashboards") / name
-        (vault / dashboard).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(template / dashboard, vault / dashboard)
+    due = Path("dashboards") / "Due.md"
+    (vault / due).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(template / due, vault / due)
     for title in seed_topics:
         note = vault / f"topics/{core.slugify(title)}.md"
         if not note.exists():

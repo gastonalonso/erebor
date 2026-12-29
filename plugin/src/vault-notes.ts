@@ -22,7 +22,6 @@ export const NOTE_FOLDERS = [
   'topics',
   'people',
   'sources',
-  'thoughts',
   'adrs',
 ];
 export const ADR_FOLDER = 'adrs';
